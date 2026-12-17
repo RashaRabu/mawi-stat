@@ -8,6 +8,7 @@ fetch() {
 }
 fetch https://repo.papermc.io/repository/maven-public/io/papermc/paper/paper-api/1.20.4-R0.1-SNAPSHOT/paper-api-1.20.4-R0.1-20241030.192207-176.jar
 central=https://repo.maven.apache.org/maven2
+fetch "$central/com/zaxxer/HikariCP/5.1.0/HikariCP-5.1.0.jar"
 fetch "$central/net/kyori/adventure-api/4.16.0/adventure-api-4.16.0.jar"
 fetch "$central/net/kyori/adventure-key/4.16.0/adventure-key-4.16.0.jar"
 fetch "$central/net/kyori/examination-api/1.3.0/examination-api-1.3.0.jar"

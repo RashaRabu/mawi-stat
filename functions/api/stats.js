@@ -37,38 +37,50 @@ function rank(rows) {
     p.places={}
     p.overall=null
   }
-  const counts={}
-  for(const key of stats) counts[key]=order(rows,key).length
+  const boards={}
+  const index=new Map(rows.map((p,i)=>[p,i]))
+  const positions=key=>order(rows,key).map(p=>index.get(p))
+  for(const key of stats) boards[key]=positions(key)
   for(const p of rows) {
     if(p.seconds<18000 || p.money==null || p.shards==null) continue
     p.overall=Math.round(Object.entries(weights).reduce((sum,[key,w])=>
-      sum+w*(1-(p.places[key]-1)/Math.max(1,counts[key]-1)),0)*10000/90)
+      sum+w*(1-(p.places[key]-1)/Math.max(1,boards[key].length-1)),0)*10000/90)
   }
-  return order(rows,'overall')
+  boards.overall=positions('overall')
+  return {rows,boards}
+}
+// Rebuild once per cache window at an active edge, including on plugin sync.
+// Store indices so the eight boards share a single copy of every profile.
+async function snapshot(origin,env,warmOnly=false) {
+  const key=new Request(origin+'/api/stats?ranked=v2')
+  const cache=caches.default
+  const hit=await cache.match(key)
+  if(hit) return warmOnly ? null : hit.json()
+  const rows=(await env.DB.prepare('SELECT * FROM players').all()).results
+  const data=rank(rows)
+  try {
+    await cache.put(key,Response.json(data,{headers:{'Cache-Control':'public, max-age=300'}}))
+  } catch { console.warn('Ranking cache unavailable') }
+  return data
 }
 export async function onRequest({request,env,waitUntil}) {
-  if(request.method==='POST') return sync(request,env)
+  if(request.method==='POST') {
+    const result=await sync(request,env)
+    if(result.ok) waitUntil(snapshot(new URL(request.url).origin,env,true))
+    return result
+  }
   if(request.method!=='GET') return new Response(null,{status:405})
   const url=new URL(request.url)
   const q=url.searchParams
   const key=q.get('by')||'overall'
   if(![...stats,'overall'].includes(key)) return new Response(null,{status:400})
-  const cacheKey=new Request(url.origin+'/api/stats?snapshot=1')
-  const cache=caches.default
-  const hit=await cache.match(cacheKey)
-  let rows
-  if(hit) rows=await hit.json()
-  else {
-    rows=(await env.DB.prepare('SELECT * FROM players').all()).results
-    waitUntil(cache.put(cacheKey,Response.json(rows,{headers:{'Cache-Control':'public, max-age=300'}})))
-  }
-  const best=rank(rows)
+  const {rows,boards}=await snapshot(url.origin,env)
   if(q.has('player')) {
     const term=q.get('player').toLowerCase()
     const p=rows.find(p=>p.id===term || p.name.toLowerCase()===term)
     return Response.json(p??null,{status:p?200:404})
   }
-  const list=key==='overall'?best:order(rows,key)
+  const list=boards[key]
   const page=Math.max(1,parseInt(q.get('page'),10)||1)
-  return Response.json({by:key,total:list.length,page,players:list.slice((page-1)*25,page*25)})
+  return Response.json({by:key,total:list.length,page,players:list.slice((page-1)*25,page*25).map(i=>rows[i])})
 }

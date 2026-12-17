@@ -4,3 +4,4 @@ plugin/lib/
 plugins/
 *.db
 node_modules/
+*-queue.json*

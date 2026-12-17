@@ -13,3 +13,9 @@ mysql:
   user: ''
   password: ''
   ssl-mode: 'PREFERRED'
+
+sync:
+  interval-seconds: 300
+  players-per-tick: 5
+  playtime-only-seconds: 900
+  retry-seconds: 60
