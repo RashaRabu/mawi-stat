@@ -1,0 +1,6 @@
+plugin/lib/
+.env*
+.dev.vars*
+plugins/
+*.db
+node_modules/

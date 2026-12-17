@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS players (
+ id TEXT PRIMARY KEY, name TEXT NOT NULL, updated INTEGER NOT NULL,
+ kills INTEGER NOT NULL, deaths INTEGER NOT NULL, seconds INTEGER NOT NULL,
+ rank TEXT, team TEXT, money REAL, shards REAL, spawners INTEGER
+);

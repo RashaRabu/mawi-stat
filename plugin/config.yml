@@ -1,0 +1,15 @@
+endpoint: ''
+api-key: ''
+money: '%vault_eco_balance%'
+shards: '%excellenteconomy_balance_shards%'
+team: '%donutteams_name%'
+rank: '%luckperms_primary_group_name%'
+spawners: ''
+mysql:
+  enabled: false
+  host: 'localhost'
+  port: 3306
+  database: ''
+  user: ''
+  password: ''
+  ssl-mode: 'PREFERRED'
