@@ -1,28 +1,69 @@
-# mawi-stat
+# MawiStat
 
-# MawiStat 0.1 • Uji coba MawiSMP
+[![Build MawiStat](https://github.com/RashaRabu/mawi-stat/actions/workflows/build.yml/badge.svg)](https://github.com/RashaRabu/mawi-stat/actions/workflows/build.yml)
 
-## Mulai dengan MySQL saja
-1. Buat database khusus di Pterodactyl → Databases. Catat host, port, nama database lengkap, username dan password. Gunakan host yang ditampilkan panel. Jangan menebak localhost.
-2. Pasang MawiStat.jar di plugins/ dan restart penuh. Paper perlu akses Maven Central untuk mengambil Connector/J 8.4.0 saat pertama kali dijalankan. Jika gagal, periksa log library. Build memakai API Paper 1.20.4 untuk fungsi Bukkit dasar. Belum diuji langsung di Leaf 26.2.
-3. Edit plugins/MawiStat/config.yml di panel. Set mysql.enabled ke true dan isi lima kolom dari panel. Pisahkan host dan port. Bungkus password dengan petik tunggal YAML dan gandakan petik tunggal di dalam password. PREFERRED bisa turun ke koneksi tanpa TLS, gunakan jaringan privat atau VERIFY_IDENTITY dengan sertifikat tepercaya. Biarkan endpoint dan api-key kosong untuk mode MySQL saja. Restart.
-4. Saat ada pemain online, jalankan dari console tanpa garis miring.
-   ```
-   mawistat check NamaPlayer
-   mawistat sync
-   mawistat status
-   ```
-   Tunggu beberapa detik lalu ulangi status. Target MySQL OK dan antrean 0. Tabel mawistat_players dibuat otomatis. Jika muncul 1045 cek kredensial dan izin host. Jika 08S01 cek alamat dan port.
-5. Cocokkan dengan scoreboard. Bila null, cek lewat console dengan papi parse NamaPlayer diikuti token yang ada di config. Untuk Vault dan LuckPerms cek expansion PlaceholderAPI. Pastikan Vault memakai provider ekonomi yang benar. Kandidat token shards perlu diverifikasi dengan versi ExcellentEconomy di server. Jangan pakai short atau formatted. Spawners kosong sampai ada token angka untuk jumlah unit milik UUID termasuk stack. Cek dengan dua pemilik berbeda. Jangan gunakan total global atau sekadar jumlah blok.
+Plugin statistik **MawiSMP** untuk menyimpan data pemain ke MySQL dan menyediakan API profil serta leaderboard lewat Cloudflare Pages. Kamu bisa mulai dengan MySQL saja.
 
-## Opsional • API publik Cloudflare Pages
+**[Unduh MawiStat.jar](https://github.com/RashaRabu/mawi-stat/raw/refs/heads/main/MawiStat.jar)** · [Source plugin](plugin/) · [Contoh konfigurasi](plugin/config.yml) · [API ranking](functions/api/stats.js)
+
+> **Versi uji 0.1.0** dikompilasi dengan Paper API 1.20.4. Kompatibilitas dengan Leaf 26.2 dan MySQL panel masih perlu diuji di server. Folder `public/` berisi halaman sementara.
+
+## Pasang di Pterodactyl
+
+1. Pastikan **PlaceholderAPI** aktif. Unggah `MawiStat.jar` ke folder `plugins/`, lalu restart server. Saat pertama dijalankan, server perlu akses Maven Central untuk mengambil MySQL Connector/J 8.4.0.
+2. Di menu **Databases**, buat database khusus untuk MawiStat. Catat host, port, nama lengkap database, username, dan password.
+3. Buka **Files → plugins → MawiStat → config.yml**. Ubah bagian `mysql` sesuai data panel. Pisahkan host dan port. Biarkan `endpoint` dan `api-key` kosong untuk mode MySQL saja.
+
+```yaml
+mysql:
+  enabled: true
+  host: 'HOST_DARI_PANEL'
+  port: 3306  # sesuaikan dengan panel
+  database: 'NAMA_DATABASE'
+  user: 'USERNAME'
+  password: 'PASSWORD'
+  ssl-mode: 'PREFERRED'
+```
+
+> Simpan kredensial hanya di panel. Repo ini publik. Jika password mengandung tanda petik tunggal, tulis dua kali di dalam string YAML. Mode PREFERRED dapat memakai koneksi tanpa TLS. Gunakan jaringan privat atau VERIFY_IDENTITY dengan sertifikat tepercaya.
+
+4. Restart server. Saat ada pemain online, jalankan perintah berikut di **Console**. Ganti `NamaPlayer` dengan nama pemain tersebut.
+
+```text
+mawistat check NamaPlayer
+mawistat sync
+mawistat status
+```
+
+Tunggu beberapa detik lalu ulangi `mawistat status`. **MySQL OK (0)** berarti penulisan berhasil dan antrean MySQL kosong. Plugin membuat tabel `mawistat_players` otomatis. Dalam mode MySQL saja, status API tetap “Belum sync”.
+
+| Kendala | Yang perlu dicek |
+| --- | --- |
+| MySQL 1045 | Username, password, dan izin koneksi dari host server |
+| SQLState 08S01 | Host, port, dan koneksi ke database |
+| Statistik bernilai `null` | Uji token dengan `papi parse NamaPlayer %vault_eco_balance%`. Ganti token sesuai tabel berikut. |
+
+## Sumber statistik
+
+| Data | Sumber |
+| --- | --- |
+| Nama, UUID, kill, death, waktu bermain | Bukkit dan statistik vanilla. Waktu disimpan dalam detik. |
+| Money | `%vault_eco_balance%` melalui expansion Vault. Pastikan provider aktif adalah PayCore. |
+| Rank | `%luckperms_primary_group_name%` melalui expansion LuckPerms |
+| Team | `%donutteams_name%` |
+| Shards | `%excellenteconomy_balance_shards%` perlu diverifikasi pada versi ExcellentEconomy yang terpasang. |
+| Spawner | Nonaktif sampai tersedia token jumlah unit milik pemain, termasuk isi stack. |
+
+Gunakan angka mentah untuk saldo. Format singkat seperti `1.2K` diabaikan agar pembulatan tampilan scoreboard tidak memengaruhi ranking.
+
+## Hubungkan website ke Cloudflare Pages (opsional)
 MySQL dan D1 menerima data secara terpisah dari plugin. Pages membaca D1 saja. Perubahan manual di MySQL tidak disalin. Mode ini memerlukan D1 meskipun MySQL aktif. Tidak perlu membuka port MySQL publik.
-1. Masukkan hanya functions/, public/ dan schema.sql ke root repo GitHub. Jangan unggah config dari server. Jika desain sudah siap, ganti isi public/ dengan hasil build desain sendiri.
+1. Gunakan repo ini dengan direktori output `public`. Jangan unggah config dari server. Jika desain sudah siap, ganti isi public/ dengan hasil build desain sendiri.
 2. Buat D1 di Cloudflare. Jalankan isi schema.sql di Console D1. Hubungkan repo ke Pages melalui Git integration, preset None, tanpa build command, output public. Tambah binding D1 bernama DB di Settings → Bindings dan secret terenkripsi SYNC_KEY berupa nilai acak minimal 32 karakter dari password manager. Deploy ulang.
 3. Isi endpoint di config plugin dengan https://DOMAIN-PAGES-LU/api/stats dan api-key dengan nilai SYNC_KEY. Restart lalu sync. Target HTTP 204. API GET bersifat publik termasuk nama, UUID dan statistik. Jangan masukkan secret ke frontend.
 4. Cek /api/stats atau /api/stats?player=NamaPlayer atau /api/stats?by=kills&page=1. Pilihan by adalah overall, kills, deaths, kd, seconds, money, shards dan spawners. Per halaman 25 pemain. places menunjukkan posisi global. Gunakan textContent untuk menampilkan teks dari pemain.
 
-## Batas versi uji
+## Cara kerja dan batas versi uji
 - Snapshot pemain online 30 detik setelah plugin aktif lalu tiap 5 menit. Quit masuk antrean sampai siklus berikutnya. Antrean hanya di RAM dan bisa hilang saat restart. Sync sebelum shutdown dan cek status. Belum ada import offline, skin, filter staff atau verifikasi status login LibreLogin. Uji dulu sebelum publikasi.
 - Data kosong yang tidak terbaca mempertahankan nilai terakhir. Team kosong berupa string kosong menghapus nama sebelumnya. UUID mengikuti server, perubahan nama pada cracked dapat memisahkan profil.
 - Skor sementara 0–10000 untuk minimal 5 jam dengan money dan shards valid. Posisi seri sama. Bobot kills 25, KD 20, money 20, shards 15 dan waktu 10 dinormalisasi dari 90. KD memakai pembagi minimal 1. Rank akun dan team hanya atribut. Belum ada mitigasi farming.
