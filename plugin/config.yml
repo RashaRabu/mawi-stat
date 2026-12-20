@@ -16,6 +16,6 @@ mysql:
 
 sync:
   interval-seconds: 300
-  players-per-tick: 5
+  placeholders-per-tick: 1
   playtime-only-seconds: 900
   retry-seconds: 60

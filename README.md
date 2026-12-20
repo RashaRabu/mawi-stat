@@ -6,23 +6,34 @@ Plugin statistik **MawiSMP** untuk menyimpan data pemain ke MySQL dan menyediaka
 
 **[Unduh MawiStat.jar](https://github.com/RashaRabu/mawi-stat/raw/refs/heads/main/MawiStat.jar)** · [Source plugin](plugin/) · [Contoh konfigurasi](plugin/config.yml) · [API ranking](functions/api/stats.js)
 
-> **Versi uji 0.2.0** dikompilasi dengan Paper API 1.20.4. Kompatibilitas dengan Leaf 26.2 dan MySQL panel masih perlu diuji di server. Folder `public/` berisi halaman sementara.
+> **Versi uji 0.2.1** dikompilasi dengan Paper API 1.20.4. Kompatibilitas dengan Leaf 26.2 dan MySQL panel masih perlu diuji di server. Folder `public/` berisi halaman sementara.
 
-## Upgrade dari 0.1.0
+## Cek TPS di Leaf
 
-Jalankan `mawistat sync` dan tunggu antrean kosong. Matikan server, cadangkan folder plugin, ganti JAR lama dengan satu `MawiStat.jar`, lalu nyalakan server. Konfigurasi dan tabel lama tetap bisa dipakai. Untuk website, deploy ulang Pages agar cache ranking baru aktif.
+Gunakan console Pterodactyl saat jumlah pemain dan aktivitas relatif stabil. Catat TPS serta MSPT sebelum dan selama scan. Satu tick di 20 TPS punya waktu 50 ms.
+
+1. Jalankan `mawistat perf reset`, lalu `mawistat sync` sekali. Periksa `mawistat status` sampai scan 0.
+2. Baca `mawistat perf`. Tiap baris berisi jumlah pengukuran, rata-rata, dan durasi terlama dalam milidetik. Baris scan tick mencakup waktu placeholder. Jangan menjumlahkannya lagi. Angka ini hanya mengukur kerja MawiStat di thread utama, bukan MSPT seluruh server.
+3. Bandingkan dengan `mawistat pause` selama 30–60 detik. Jeda menghentikan pengambilan data, termasuk saat pemain keluar. Antrean lama tetap terkirim. Jalankan `mawistat resume` untuk memulai pemindaian lagi. Jeda berakhir saat restart.
+4. Ulangi saat kondisi serupa. Jika tersedia, jalankan `spark profiler start --timeout 60` sebelum resume untuk melihat jalur panggilan plugin. Hindari perintah check selama pengukuran karena perintah admin itu membaca semua token langsung.
+
+## Upgrade dari 0.1.0 atau 0.2.0
+
+Jalankan `mawistat sync` dan tunggu antrean kosong. Matikan server, cadangkan folder plugin, ganti JAR lama dengan satu `MawiStat.jar`, lalu nyalakan server. Konfigurasi dan tabel lama tetap bisa dipakai. Untuk upgrade dari 0.2.0 tidak perlu mengubah Pages atau database. Kunci lama players-per-tick diabaikan.
 
 Bagian berikut opsional di `plugins/MawiStat/config.yml`. Jika tidak ada, plugin memakai nilai ini.
 
 ```yaml
 sync:
   interval-seconds: 300
-  players-per-tick: 5
+  placeholders-per-tick: 1
   playtime-only-seconds: 900
   retry-seconds: 60
 ```
 
-- Pemindaian pertama dimulai setelah 30 detik. Pemindaian rutin dan manual membaca 1–5 pemain per tick. Interval minimum 30 detik. Perintah check dan event keluar mengambil data langsung.
+- Pemindaian pertama dimulai setelah 30 detik. Pemindaian rutin dan manual membaca satu placeholder per tick secara default (rentang 1–5), maksimal satu pemain per tick. Interval minimum 30 detik. Untuk 40 pemain dengan empat token, satu putaran normal butuh 160 tick atau sekitar 8 detik di 20 TPS.
+- Setelah 1 ms, pembacaan token berikutnya ditunda ke tick lain. Jika satu langkah memakan setidaknya 5 ms, pemindaian jeda empat tick. Panggilan plugin yang sedang berjalan tidak bisa dipotong.
+- Saat keluar, plugin mengambil statistik vanilla dan menyertakan token yang sudah dibaca dalam pemindaian aktif. Data lain memakai nilai terakhir yang tersimpan. Saldo yang berubah setelah scan terakhir bisa tertunda sampai scan berikutnya saat pemain online. Pemain yang belum pernah dipindai bisa memiliki data kosong.
 - Selama plugin aktif, sampel identik dilewati. Jika hanya playtime bertambah, tunggu 900 detik waktu bermain sejak sampel terakhir yang diantrekan. Keluar atau sync manual mengabaikan ambang playtime. Perubahan lain mengirim satu baris pemain lengkap.
 - Satu koneksi HikariCP bisa dipakai ulang. MySQL dan API berjalan terpisah, maksimal 40 baris per batch. Coba ulang setelah minimal 10 detik sesuai pengaturan retry.
 - Antrean per UUID disimpan di `mysql-queue.json` dan `api-queue.json` sebelum dikirim. Simpan file ini bersama data server dan jangan unggah ke GitHub. Jika memindahkan tujuan, kosongkan antrean dulu. Crash sebelum penulisan berikutnya (normalnya sekitar satu detik) bisa menghilangkan sampel terbaru.

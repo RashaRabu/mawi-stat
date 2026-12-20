@@ -9,15 +9,24 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 
 
-public final class MawiStat extends JavaPlugin implements Listener {
+public final class MawiStat extends JavaPlugin implements Listener, ScanPlan.Reader {
     private Method parse;
-    private final Set<UUID> scan=new LinkedHashSet<>();
+    private static final java.util.regex.Pattern NUMBER=java.util.regex.Pattern.compile("-?[0-9]+([.][0-9]+)?");
+    private final Map<String,String> tokens=new LinkedHashMap<>();
+    private ScanPlan scan;
+    private boolean paused;
+    private Player reading;
     private Outbox mysql,web;
-    private int limit;
+
     public void onEnable() {
         saveDefaultConfig();
         var cfg=getConfig();
-        limit=Math.max(1,Math.min(5,cfg.getInt("sync.players-per-tick",5)));
+        for(String key:List.of("rank","team","money","shards","spawners")) {
+            String token=cfg.getString(key,"");
+            if(!token.isBlank()) tokens.put(key,token);
+        }
+        int budget=cfg.getInt("sync.placeholders-per-tick",1);
+        scan=new ScanPlan(List.copyOf(tokens.keySet()),budget,1_000_000L,System::nanoTime);
         int retry=Math.max(10,cfg.getInt("sync.retry-seconds",60));
         int playtime=Math.max(1,cfg.getInt("sync.playtime-only-seconds",900));
         long interval=20L*Math.max(30,cfg.getInt("sync.interval-seconds",300));
@@ -45,20 +54,20 @@ public final class MawiStat extends JavaPlugin implements Listener {
         getServer().getScheduler().runTaskTimer(this,this::scanTick,1,1);
     }
     private Object value(Player p,String key) {
-        String token = getConfig().getString(key,"");
-        if(token.isBlank()) return null;
+        String token = tokens.get(key);
+
         try {
             String raw = ((String)parse.invoke(null,p,token)).trim();
             if(raw.contains("%") || raw.length()>96) return null;
             if(key.equals("team") || key.equals("rank")) return raw;
-            if(!raw.matches("-?[0-9]+([.][0-9]+)?")) return null;
+            if(!NUMBER.matcher(raw).matches()) return null;
             double n = Double.parseDouble(raw);
             if(Math.abs(n)>9007199254740991d || (n<0 && !key.equals("money"))) return null;
             if(key.equals("spawners") && n!=Math.floor(n)) return null;
             return n;
         } catch (ReflectiveOperationException | RuntimeException e) { return null; }
     }
-    private Map<String,Object> read(Player p) {
+    private Map<String,Object> vanilla(Player p) {
         var row = new LinkedHashMap<String,Object>();
         row.put("id",p.getUniqueId().toString());
         row.put("name",p.getName());
@@ -66,40 +75,44 @@ public final class MawiStat extends JavaPlugin implements Listener {
         row.put("kills",p.getStatistic(Statistic.PLAYER_KILLS));
         row.put("deaths",p.getStatistic(Statistic.DEATHS));
         row.put("seconds",Integer.toUnsignedLong(p.getStatistic(Statistic.PLAY_ONE_MINUTE))/20);
-        for(String k:List.of("rank","team","money","shards","spawners")) row.put(k,value(p,k));
+
         return row;
     }
     @EventHandler(priority=EventPriority.LOWEST)
     public void quit(PlayerQuitEvent event) {
+        if(paused || (mysql==null && web==null)) return;
+        long start=System.nanoTime();
         Player p=event.getPlayer();
-        scan.remove(p.getUniqueId());
-        if(mysql!=null || web!=null) collect(p,true);
+        collect(p,scan.remove(p.getUniqueId()),true);
+        scan.record("quit",System.nanoTime()-start);
     }
-    private void collect(Player p,boolean flush) {
-        var row=read(p);
+    private void collect(Player p,Map<String,Object> values,boolean flush) {
+        var row=vanilla(p);
+        row.putAll(values);
         if(mysql!=null) mysql.offer(row,flush);
         if(web!=null) web.offer(row,flush);
     }
-    private boolean manual;
     private void schedule(boolean flush) {
-        if(mysql==null && web==null) return;
+        if(paused || (mysql==null && web==null)) return;
         if(flush) {
             if(mysql!=null) mysql.retryNow();
             if(web!=null) web.retryNow();
         }
-        for(Player p:getServer().getOnlinePlayers()) scan.add(p.getUniqueId());
-        manual|=flush;
+        if(scan.size()!=0 && !flush) return;
+        for(Player p:getServer().getOnlinePlayers()) scan.add(p.getUniqueId(),flush);
+    }
+    public Object read(UUID id,String key) { return value(reading,key); }
+    public void complete(UUID id,Map<String,Object> values,boolean flush) {
+        collect(reading,values,flush);
+    }
+    private boolean online(UUID id) {
+        reading=getServer().getPlayer(id);
+        return reading!=null && reading.isOnline();
     }
     private void scanTick() {
-        if(scan.isEmpty()) { manual=false; return; }
-        var it=scan.iterator();
-        for(int i=0;i<limit && it.hasNext();i++) {
-            UUID id=it.next();
-            it.remove();
-            Player p=getServer().getPlayer(id);
-            if(p!=null && p.isOnline()) collect(p,manual);
-        }
-        if(scan.isEmpty()) manual=false;
+        if(paused || scan.size()==0) return;
+        try { scan.tick(this::online,this); }
+        finally { reading=null; }
     }
     public void onDisable() {
         if(mysql!=null) mysql.close();
@@ -109,13 +122,34 @@ public final class MawiStat extends JavaPlugin implements Listener {
         return queue==null?"off":queue.status();
     }
     public boolean onCommand(CommandSender sender,Command cmd,String label,String[] args) {
-        if(args.length==2 && args[0].equalsIgnoreCase("check")) {
-            Player p=getServer().getPlayerExact(args[1]);
-            ((net.kyori.adventure.audience.Audience)sender).sendMessage(net.kyori.adventure.text.Component.text(p==null?"Player harus online":read(p).toString()));
-        } else {
-            if(args.length==1 && args[0].equalsIgnoreCase("sync")) schedule(true);
-            ((net.kyori.adventure.audience.Audience)sender).sendMessage(net.kyori.adventure.text.Component.text("MySQL "+status(mysql)+" | API "+status(web)+" | scan "+scan.size()+" | check <nama> / sync / status"));
+        String action=args.length==0?"status":args[0].toLowerCase(Locale.ROOT);
+        String message;
+        switch(action) {
+            case "perf" -> {
+                if(args.length==2 && args[1].equalsIgnoreCase("reset")) {
+                    scan.resetTimings();
+                    message="Statistik waktu direset";
+                } else message=scan.report();
+            }
+            case "check" -> {
+                Player p=args.length==2?getServer().getPlayerExact(args[1]):null;
+                if(paused) message="Scan dijeda";
+                else if(p==null) message="Gunakan /mawistat check <player online>";
+                else {
+                    var row=vanilla(p);
+                    for(String k:tokens.keySet()) row.put(k,value(p,k));
+                    message=row.toString();
+                }
+            }
+            default -> {
+                if(action.equals("pause")) { paused=true; scan.clear(); }
+                if(action.equals("resume")) { paused=false; schedule(false); }
+                if(action.equals("sync")) schedule(true);
+                message="MySQL "+status(mysql)+" | API "+status(web)+" | scan "+(paused?"PAUSED":scan.size())+
+                    " | check <nama> / sync / status / perf / pause / resume";
+            }
         }
+        ((net.kyori.adventure.audience.Audience)sender).sendMessage(net.kyori.adventure.text.Component.text(message));
         return true;
     }
 }
