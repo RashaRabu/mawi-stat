@@ -19,3 +19,9 @@ sync:
   placeholders-per-tick: 1
   playtime-only-seconds: 900
   retry-seconds: 60
+
+# Kosongkan jika belum tahu. Contoh VotingPlugin, verifikasi lewat papi parse.
+votes: ''        # %VotingPlugin_Total_AllTime%
+monthlyVotes: '' # %VotingPlugin_Total_Monthly%
+# Dipakai jika Floodgate API tidak terpasang di backend. Contoh '.'.
+bedrock-prefix: ''

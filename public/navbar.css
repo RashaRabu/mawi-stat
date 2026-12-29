@@ -1,0 +1,42 @@
+/* Keep the header in the page scroll area, including the footer. */
+:root{
+  --nav-top:12px;
+  --nav-height:70px;
+  --nav-width:min(92%,1040px);
+  --nav-start:24px;
+  scroll-padding-top:calc(var(--nav-top) + var(--nav-height) + 12px);
+}
+body{padding-top:var(--nav-start)}
+body>header{
+  position:sticky;
+  top:var(--nav-top);
+  z-index:20;
+  width:var(--nav-width);
+  height:var(--nav-height);
+  margin-inline:auto;
+  border-radius:8px;
+  box-shadow:0 7px 14px #0003;
+}
+body>.wrap{padding-top:0;display:flow-root}
+body>header .brand{gap:10px;font-size:28px;letter-spacing:-1px;padding-left:16px;line-height:1.45}
+body>header .brand img{width:45px;height:45px;border-radius:7px}
+body>header nav{margin-right:-12px}
+body>header nav a{width:74px}
+body>header nav a:last-child{width:86px;padding-right:12px}
+body>header nav svg{width:25px;height:25px}
+@media(max-width:1099px){
+  :root{--nav-height:62px}
+  body>header .brand{font-size:24px;padding-left:12px;gap:9px}
+  body>header .brand img{width:37px;height:37px}
+  body>header nav a{width:54px}
+  body>header nav a:last-child{width:67px}
+  body>header nav svg{width:22px;height:22px}
+  body>header nav b{font-size:.8rem;top:3px;right:5px;min-width:19px}
+}
+@media(max-width:760px){
+  :root{--nav-top:8px;--nav-start:20px;--nav-width:min(90%,520px)}
+}
+@media(max-width:380px){
+  body>header .brand{font-size:21px;padding-left:9px}
+  body>header .brand img{width:31px;height:31px}
+}

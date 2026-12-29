@@ -3,3 +3,9 @@ CREATE TABLE IF NOT EXISTS players (
  kills INTEGER NOT NULL, deaths INTEGER NOT NULL, seconds INTEGER NOT NULL,
  rank TEXT, team TEXT, money REAL, shards REAL, spawners INTEGER
 );
+
+-- Extra fields are separate so an existing players table can be upgraded in place.
+CREATE TABLE IF NOT EXISTS player_extra (
+ id TEXT PRIMARY KEY, updated INTEGER NOT NULL, platform TEXT, skin TEXT,
+ votes INTEGER, months TEXT NOT NULL DEFAULT '{}'
+);

@@ -1,5 +1,6 @@
 const fields = ['id','name','updated','kills','deaths','seconds','rank','team','money','shards','spawners']
-const stats = ['kills','deaths','seconds','money','shards','spawners','kd']
+const monthPattern=/^[0-9]{4}-(0[1-9]|1[0-2])$/
+const stats = ['votes','kills','deaths','seconds','money','shards','spawners','kd']
 const weights = { kills:25, kd:20, money:20, shards:15, seconds:10 }
 const natural = n => Number.isSafeInteger(n) && n>=0
 function valid(p) {
@@ -8,6 +9,10 @@ function valid(p) {
     && ['updated','kills','deaths','seconds'].every(k=>natural(p[k]))
     && ['rank','team'].every(k=>p[k]==null || typeof p[k]==='string' && p[k].length<=96)
     && ['money','shards'].every(k=>p[k]==null || Number.isFinite(p[k]) && Math.abs(p[k])<=Number.MAX_SAFE_INTEGER)
+    && (p.platform==null || ['Java','Bedrock'].includes(p.platform))
+    && (p.skin==null || typeof p.skin==='string' && /^[0-9a-f]{32,64}$/.test(p.skin))
+    && (p.votes==null || natural(p.votes))
+    && (p.monthlyVotes==null || natural(p.monthlyVotes) && typeof p.voteMonth==='string' && monthPattern.test(p.voteMonth))
     && (p.shards==null || p.shards>=0) && (p.spawners==null || natural(p.spawners))
 }
 async function sync(request,env) {
@@ -19,11 +24,24 @@ async function sync(request,env) {
   const changes=fields.slice(1).map(k=>k+'=coalesce(excluded.'+k+',players.'+k+')')
   const stmt=env.DB.prepare('INSERT INTO players ('+fields+') VALUES ('+fields.map(()=>'?')+
     ') ON CONFLICT(id) DO UPDATE SET '+changes+' WHERE excluded.updated>players.updated')
-  await env.DB.batch(data.map(p=>stmt.bind(...fields.map(k=>p[k]??null))))
+  const extra=env.DB.prepare(`
+    INSERT INTO player_extra(id,updated,platform,skin,votes,months) VALUES(?,?,?,?,?,?)
+    ON CONFLICT(id) DO UPDATE SET updated=excluded.updated,
+      platform=coalesce(excluded.platform,player_extra.platform),
+      skin=coalesce(excluded.skin,player_extra.skin),
+      votes=coalesce(excluded.votes,player_extra.votes),
+      months=json_patch(player_extra.months,excluded.months)
+    WHERE excluded.updated>player_extra.updated`)
+  const ops=data.flatMap(p=>[
+    stmt.bind(...fields.map(k=>p[k]??null)),
+    extra.bind(p.id,p.updated,p.platform??null,p.skin??null,p.votes??null,
+      JSON.stringify(p.monthlyVotes==null?{}:{[p.voteMonth]:p.monthlyVotes}))
+  ])
+  await env.DB.batch(ops)
   return new Response(null,{status:204})
 }
 function order(rows,key) {
-  const sorted=rows.filter(p=>p[key]!=null).sort((a,b)=>b[key]-a[key] || a.id.localeCompare(b.id))
+  const sorted=rows.filter(p=>p[key]!=null).sort((a,b)=>b[key]-a[key] || a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
   let place=1
   sorted.forEach((p,i)=>{
     if(i && p[key]!==sorted[i-1][key]) place=i+1
@@ -47,23 +65,71 @@ function rank(rows) {
       sum+w*(1-(p.places[key]-1)/Math.max(1,boards[key].length-1)),0)*10000/90)
   }
   boards.overall=positions('overall')
+  for(const p of rows){
+    p.months=JSON.parse(p.months||'{}')
+    p.shopPoints=smpKeys.reduce((sum,k)=>sum+(p[k]>0?(rows.length===1?1:rows.length-p.places[k]):0),0)
+    p.points=20*p.shopPoints/Math.max(1,rows.length-1)
+  }
+  boards.shopPoints=positions('shopPoints')
   return {rows,boards}
 }
 // Rebuild once per cache window at an active edge, including on plugin sync.
-// Store indices so the eight boards share a single copy of every profile.
+// Store indices so all boards share a single copy of every profile.
 async function snapshot(origin,env,warmOnly=false) {
-  const key=new Request(origin+'/api/stats?ranked=v2')
+  const key=new Request(origin+'/api/stats?ranked=v3')
   const cache=caches.default
   const hit=await cache.match(key)
   if(hit) return warmOnly ? null : hit.json()
-  const rows=(await env.DB.prepare('SELECT * FROM players').all()).results
+  const rows=(await env.DB.prepare('SELECT p.*, e.platform, e.skin, e.votes, e.months FROM players p LEFT JOIN player_extra e ON p.id=e.id').all()).results
   const data=rank(rows)
   try {
     await cache.put(key,Response.json(data,{headers:{'Cache-Control':'public, max-age=300'}}))
   } catch { console.warn('Ranking cache unavailable') }
   return data
 }
-export async function onRequest({request,env,waitUntil}) {
+// Keep the original API's overall formula intact. The shop uses five equal categories.
+const smpKeys=['kills','money','shards','seconds','votes']
+function shopView({rows,boards},q) {
+  const error=(status,message)=>Response.json({error:message},{status})
+  const by=q.get('by')||'overall'
+  const month=q.get('month')
+  if(month && (!monthPattern.test(month)||by!=='votes'))return error(400,'Bulan tidak valid')
+  const publicRow=p=>({
+    name:p.name,rank:p.rank,team:p.team,platform:p.platform,skin:p.skin,updated:p.updated,
+    money:p.money,shards:p.shards,kills:p.kills,deaths:p.deaths,seconds:p.seconds,
+    votes:p.votes,monthlyVotes:month?p.months[month]??null:undefined,
+    points:p.points,places:Object.fromEntries(smpKeys.map(k=>[k,p.places[k]??null]))
+  })
+  if(q.has('player') || q.has('search')){
+    const exact=q.has('player')
+    const term=q.get(exact?'player':'search').trim().toLowerCase()
+    if(!term||term.length>64)return error(400,'Nama tidak valid')
+    const match=p=>p.name.toLowerCase()===term
+    if(exact){
+      const found=rows.filter(match)
+      if(found.length>1)return error(409,'Nama tidak unik')
+      return found.length?Response.json(publicRow(found[0])):error(404,'Pemain belum tersinkron')
+    }
+    const found=rows.filter(p=>p.name.toLowerCase().includes(term))
+      .sort((a,b)=>Number(match(b))-Number(match(a))||a.name.localeCompare(b.name))
+    return Response.json({players:found.slice(0,10).map(publicRow)})
+  }
+  let list=boards[by==='overall'?'shopPoints':by].map(i=>rows[i])
+  if(month)list=rows.filter(p=>p.months[month]!=null)
+    .sort((a,b)=>b.months[month]-a.months[month]||a.name.localeCompare(b.name))
+  const months=by==='votes'?[...new Set(rows.flatMap(p=>Object.keys(p.months)))].sort().reverse().slice(0,3):undefined
+  return Response.json({by,months,total:list.length,players:list.slice(0,by==='votes'?10:25).map(publicRow)})
+}
+
+export async function onRequest(context) {
+  const {request,env}=context
+  if(!env.DB)return Response.json({error:'Binding DB belum aktif'},{status:503})
+  const response=await handle(context)
+  if(request.method==='GET' && env.STORE_ORIGIN)
+    response.headers.set('Access-Control-Allow-Origin',env.STORE_ORIGIN)
+  return response
+}
+async function handle({request,env,waitUntil}) {
   if(request.method==='POST') {
     const result=await sync(request,env)
     if(result.ok) waitUntil(snapshot(new URL(request.url).origin,env,true))
@@ -75,6 +141,7 @@ export async function onRequest({request,env,waitUntil}) {
   const key=q.get('by')||'overall'
   if(![...stats,'overall'].includes(key)) return new Response(null,{status:400})
   const {rows,boards}=await snapshot(url.origin,env)
+  if(q.get('view')==='smp')return shopView({rows,boards},q)
   if(q.has('player')) {
     const term=q.get('player').toLowerCase()
     const p=rows.find(p=>p.id===term || p.name.toLowerCase()===term)

@@ -1,12 +1,14 @@
 # MawiStat
 
+**Versi 0.3.0** — [Panduan pemasangan toko, profil dan leaderboard MawiSMP](PASANG.md). Website ada di `public/`. Gunakan `/api/stats?view=smp&by=overall` untuk skor lima kategori dan `/api/stats?view=smp&search=nama` untuk pencarian. Jalankan schema.sql terbaru sebelum memasang API, termasuk saat upgrade. Penjelasan di bawah tentang skor 0–10000 hanya berlaku untuk API lama tanpa view.
+
 [![Build MawiStat](https://github.com/RashaRabu/mawi-stat/actions/workflows/build.yml/badge.svg)](https://github.com/RashaRabu/mawi-stat/actions/workflows/build.yml)
 
 Plugin statistik **MawiSMP** untuk menyimpan data pemain ke MySQL dan menyediakan API profil serta leaderboard lewat Cloudflare Pages. Kamu bisa mulai dengan MySQL saja.
 
 **[Unduh MawiStat.jar](https://github.com/RashaRabu/mawi-stat/raw/refs/heads/main/MawiStat.jar)** · [Source plugin](plugin/) · [Contoh konfigurasi](plugin/config.yml) · [API ranking](functions/api/stats.js)
 
-> **Versi uji 0.2.1** dikompilasi dengan Paper API 1.20.4. Kompatibilitas dengan Leaf 26.2 dan MySQL panel masih perlu diuji di server. Folder `public/` berisi halaman sementara.
+> **Versi uji 0.3.0** dikompilasi dengan Paper API 1.20.4. Kompatibilitas dengan Leaf 26.2 dan MySQL panel masih perlu diuji di server.
 
 ## Cek TPS di Leaf
 
@@ -89,13 +91,13 @@ Gunakan angka mentah untuk saldo. Format singkat seperti `1.2K` diabaikan agar p
 
 ## Hubungkan website ke Cloudflare Pages (opsional)
 MySQL dan D1 menerima data secara terpisah dari plugin. Pages membaca D1 saja. Perubahan manual di MySQL tidak disalin. Mode ini memerlukan D1 meskipun MySQL aktif. Tidak perlu membuka port MySQL publik.
-1. Gunakan repo ini dengan direktori output `public`. Jangan unggah config dari server. Jika desain sudah siap, ganti isi public/ dengan hasil build desain sendiri.
+1. Gunakan repo ini dengan direktori output `public`. Jangan unggah config dari server.
 2. Buat D1 di Cloudflare. Jalankan isi schema.sql di Console D1. Hubungkan repo ke Pages melalui Git integration, preset None, tanpa build command, output public. Tambah binding D1 bernama DB di Settings → Bindings dan secret terenkripsi SYNC_KEY berupa nilai acak minimal 32 karakter dari password manager. Deploy ulang.
 3. Isi endpoint di config plugin dengan https://DOMAIN-PAGES-LU/api/stats dan api-key dengan nilai SYNC_KEY. Restart lalu sync. Target `API OK (0)` setelah HTTP 204. API GET bersifat publik termasuk nama, UUID dan statistik. Jangan masukkan secret ke frontend.
 4. Cek /api/stats atau /api/stats?player=NamaPlayer atau /api/stats?by=kills&page=1. Pilihan by adalah overall, kills, deaths, kd, seconds, money, shards dan spawners. Per halaman 25 pemain. places menunjukkan posisi global. Gunakan textContent untuk menampilkan teks dari pemain.
 
 ## Cara kerja dan batas versi uji
-- Belum ada import offline, skin, filter staff atau verifikasi status login LibreLogin. Uji dulu sebelum publikasi.
+- Belum ada import offline, filter staff atau verifikasi status login LibreLogin. Uji dulu sebelum publikasi.
 - Data kosong yang tidak terbaca mempertahankan nilai terakhir. Team kosong berupa string kosong menghapus nama sebelumnya. UUID mengikuti server, perubahan nama pada cracked dapat memisahkan profil.
 - Skor sementara 0–10000 untuk minimal 5 jam dengan money dan shards valid. Posisi seri sama. Bobot kills 25, KD 20, money 20, shards 15 dan waktu 10 dinormalisasi dari 90. KD memakai pembagi minimal 1. Rank akun dan team hanya atribut. Belum ada mitigasi farming.
 - Setiap lokasi Cloudflare menyimpan profil, posisi dan urutan delapan kategori selama 5 menit. Sync atau kunjungan pertama setelah cache kedaluwarsa memicu perhitungan ulang. Batch lanjutan dapat terlihat pada jendela berikutnya. Pantau kuota D1 dan CPU Workers sebelum rilis publik. Belum diuji beban. Uji lokal dengan `node test.mjs` (Node 24) dan `bash tests/run.sh` setelah build. GitHub Actions juga menjalankan uji MySQL pada database sementara. Node tidak diperlukan untuk pemasangan plugin.

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#191919">
+<title>Leaderboard • MawiSMP</title>
+<link rel="icon" href="assets/frog.jpg">
+<link rel="stylesheet" href="stats/board.css">
+<link rel="stylesheet" href="navbar.css">
+</head>
+<body>
+<div id="loader" aria-hidden="true">1</div>
+<header><a href="./index.html#home" class="brand"><img src="assets/frog.jpg" alt="">MawiSMP</a><div class="right"><a href="./index.html#cart" aria-label="Keranjang" id="cart"></a><button class="my" title="Profil saya" aria-label="Profil saya"></button></div></header>
+<div class="wrap">
+<div id="board">
+ <div class="bt"><h1>Leaderboard</h1><small>MawiSMP</small></div>
+ <nav aria-label="Kategori leaderboard" id="categories"></nav>
+ <section aria-labelledby="title"><div id="headingRow"><h2 id="title"></h2><select id="period" aria-label="Bulan vote" hidden></select></div><p id="description"></p>
+ <details id="rules" hidden><summary>Cara hitung poin</summary>
+ <p>Kills, uang, shards, playtime, dan total vote masing-masing bernilai sampai 20 poin. Peringkat pertama mendapat 20 poin. Poin turun merata sampai 0 di posisi terakhir. Nilai statistik 0 selalu mendapat 0 poin.</p>
+ <p>Semua pemain ikut dihitung. Nilai yang sama mendapat poin yang sama. Kalau total poin persis sama, nama diurutkan A–Z. Statistik yang belum tersedia tidak memberi poin. Overall memakai total vote.</p>
+ </details>
+ <p id="notice" role="status">Memuat statistik…</p>
+ <div id="podium"></div></section>
+ <section id="standings" hidden aria-labelledby="playersTitle">
+ <div class="listbar">
+  <div><h2 id="playersTitle">Top 25 pemain</h2><p id="voteCaption" hidden></p></div>
+  <form id="find" role="search">
+   <input type="search" maxlength="32" placeholder="Cari nama player..." autocomplete="off" spellcheck="false" aria-label="Cari nama player di Top 25">
+  </form>
+ </div>
+ <div id="columns" class="cols"></div>
+ <div id="rows"></div>
+ <div class="empty" hidden><span id="missing">Pemain nggak ditemukan di Top 25.</span> <button id="clear">Hapus pencarian</button></div>
+ <span class="sr" id="matches" aria-live="polite"></span>
+ </section>
+</div>
+</div>
+<footer></footer>
+<div id="toast" role="status"></div>
+<script src="config.js"></script>
+<script src="stats/skins.js"></script>
+<script src="stats/profiles.js"></script>
+<script src="stats/board.js"></script>
+<script src="stats/click.js"></script>
+</body>
+</html>

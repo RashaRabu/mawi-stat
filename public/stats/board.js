@@ -1,0 +1,244 @@
+'use strict';
+(()=>{
+const {modal,accountSession,request,esc,art,categories,icon,place,keyFor,points}=MawiStats;
+const $=sel=>document.querySelector(sel);
+const period=$('#period'),notice=$('#notice');
+const categoriesBar=$('#categories'),rows=$('#rows'),query=$('#find input');
+const tabIndex=()=>Math.max(0,categories.findIndex(([k])=>k===(location.hash==='#vote'?'votes':location.hash.slice(1))));
+let active=tabIndex(),ranking=[],revision=0,firstOpen=true;
+const monthLabel=v=>new Date(v+'-01T00:00:00Z').toLocaleDateString('id-ID',{month:'long',year:'numeric',timeZone:'Asia/Jakarta'});
+const votes=p=>period.value?p.monthlyVotes:p.votes;
+function fmt(p,k,unit=false){
+ if(k==='overall')return points(p.points)+(unit?' poin':'');
+ if(p[k]==null)return '—';
+ if(k==='time')return unit?p.time.replace('j ',' jam ').replace(/m$/,' mnt'):p.time;
+ return (k==='money'?'$':'')+p[k].toLocaleString('id-ID')+(unit&&k!=='money'?' '+k:'');
+}
+const tag=p=>'<span class="tag" style="--rc:'+p.rc+'">'+esc(p.rank)+'</span>';
+const medal=i=>['gold','silver','bronze'][i]||'';
+const arrow='<span aria-hidden="true" class="arrow"></span>';
+function renderPodium(key){
+ $('#podium').innerHTML=ranking.slice(0,3).map((p,i)=>{
+  const total=key==='votes'?votes(p)+' vote':fmt(p,key,true);
+  const team=p.team;
+  return `<div class="place ${medal(i)}">
+   <button class="scene" aria-label="Putar selebrasi ${esc(p.name)}" title="Klik untuk selebrasi"><canvas aria-hidden="true"></canvas></button>
+   <span class="num" aria-hidden="true">${i+1}</span>
+   <button class="desc" data-player="${esc(p.name)}" aria-label="Lihat profil ${esc(p.name)}, peringkat ${i+1}, ${esc(total)}">
+     <span class="place-info">${tag(p)}<span class="teamline">${esc(team)}</span></span>
+     <strong>${esc(p.name)}</strong>
+     <span class="card-score">${art(key)}${esc(total)}</span>${arrow}
+   </button>
+  </div>`;
+ }).join('');
+ $('#podium').querySelectorAll('.scene').forEach((scene,i)=>{
+  const cheer=skinView(scene.querySelector('canvas'),ranking[i],2,'podium');
+  scene.onclick=()=>cheer();
+ });
+}
+// One page transition per navigation. Redrawing a tab or dialog stays local.
+const loader = document.getElementById('loader');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let loadingFrame;
+function runPageLoader(onReady){
+  cancelAnimationFrame(loadingFrame);
+  loader.classList.remove('done');
+  loader.textContent='1';
+  let elapsed=0,previous;
+  function count(time){
+    // Avoid skipping the count when a frame is delayed by the initial skin render.
+    elapsed+=Math.min(50,time-(previous??time));
+    previous=time;
+    const progress = reducedMotion.matches ? 1 : Math.min(1,elapsed/550);
+    loader.textContent=String(1+Math.floor(progress*99));
+    if(progress<1){
+      loadingFrame=requestAnimationFrame(count);
+      return;
+    }
+    loader.classList.add('done');
+    onReady?.();
+  }
+  if(reducedMotion.matches)count(0);
+  else loadingFrame=requestAnimationFrame(count);
+}
+window.addEventListener('pageshow',event=>{
+  if(event.persisted)runPageLoader();
+});
+const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');
+let playing=[];
+function stopEntry(){
+ for(const animation of playing)animation.cancel();
+ playing=[];
+}
+function playEntry(firstOpen=false){
+ stopEntry();
+ if(reduceMotion.matches||!Element.prototype.animate)return;
+ const ease='cubic-bezier(.21,.75,.26,1)';
+ function move(node,keys,duration,delay=0,easing=ease){
+   playing.push(node.animate(keys,{duration,delay,easing,fill:'backwards'}));
+ }
+ function lift(node,delay,y=24,duration=420){
+   move(node,[{opacity:0,transform:'translateY('+y+'px)'},{opacity:1,transform:'translateY(0)'}],duration,delay);
+ }
+ const ribbon=(el,t)=>move(el,[
+   {transform:'translateY(-102%)'},
+   {transform:'translateY(0) scaleY(1.12)',offset:.68},
+   {transform:'translateY(-4%)',offset:.85},
+   {transform:'translateY(0)'}],350,t,'ease-out');
+ const podium=$('#podium');
+ podium.querySelectorAll('.place').forEach((card,i)=>{
+   const skin=card.querySelector('canvas'), label=card.querySelector('.desc'), medal=card.querySelector('.num');
+    const t=30+i*110;
+    move(card,[{clipPath:'polygon(0 0,-2% 0,-30% 100%,0 100%)'},
+      {clipPath:'polygon(0 0,130% 0,100% 100%,0 100%)'}],510,t,'cubic-bezier(.42,0,.16,1)');
+    move(skin,[{transform:'translateX(52%)',opacity:0},{transform:'translateX(0)',opacity:1}],490,t+210);
+    if(firstOpen){
+      const scene=card.querySelector('.scene');
+      setTimeout(()=>{
+        if(scene.isConnected&&!reduceMotion.matches&&!modal.open)scene.onclick();
+      },t+360);
+    }
+    move(label,[{transform:'translateX(-28px)',opacity:0},{transform:'translateX(0)',opacity:1}],365,t+145);
+    ribbon(medal,t+175);
+ });
+ lift($('#standings .listbar'),385,14,360);
+ lift($('#columns'),440,12,320);
+ document.querySelectorAll('#rows .row:nth-child(-n+6)').forEach((el,i)=>lift(el,470+i*48,15,320));
+}
+reduceMotion.addEventListener('change',stopEntry);
+
+const ready=new Promise(resolve=>runPageLoader(resolve));
+async function renderBoard(){
+ const token=++revision;
+ stopEntry();
+ const [key,label,title,desc]=categories[active];
+ const isVote=key==='votes',limit=isVote?10:25;
+ categoriesBar.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',i===active));
+ $('#title').textContent=title;
+ $('#description').textContent=desc;
+ $('#board').dataset.mode=key;
+ $('#rules').hidden=key!=='overall';
+ $('#board').classList.toggle('voting',isVote);
+ period.hidden=!isVote;$('#description').hidden=isVote;
+ $('#standings').hidden=true;
+ $('#podium').replaceChildren();
+ rows.replaceChildren();
+ notice.hidden=false;
+ notice.textContent='Memuat statistik…';
+ const params={by:keyFor(key)};
+ if(isVote&&period.value)params.month=period.value;
+ try{
+  const data=await request(params);
+  if(token!==revision)return;
+  ranking=data.players;
+  if(isVote){
+    period.replaceChildren(new Option('Total vote',''));
+    for(const m of data.months||[])if(/^\d{4}-\d\d$/.test(m))period.add(new Option(monthLabel(m),m));
+    period.value=params.month||'';
+  }
+  if(!ranking.length){
+    notice.textContent=isVote?'Belum ada data vote yang tersinkron.':'Belum ada data untuk kategori ini.';
+    return;
+  }
+  notice.hidden=true;
+  $('#standings').hidden=false;
+  $('#playersTitle').textContent='Top '+limit+' pemain';
+  $('#voteCaption').hidden=!isVote;
+  $('#voteCaption').textContent=period.value?'Jumlah vote selama '+monthLabel(period.value)+'.':'Jumlah vote sepanjang waktu.';
+  query.setAttribute('aria-label','Cari pemain di Top '+limit);
+  $('#missing').textContent='Pemain tidak ditemukan di Top '+limit+'.';
+  const others=key==='overall'?categories.slice(1):categories.slice(1).filter(([k])=>k!==key).slice(0,2);
+  if(isVote){
+   $('#columns').innerHTML='<span>Posisi</span><span>Pemain</span><span class="value">Vote</span>';
+   rows.innerHTML=ranking.map((p,i)=>`<button class="row cols ${medal(i)}" data-player="${esc(p.name)}">
+    <span class="v-number">${i+1}</span>
+    <span class="person"><canvas aria-hidden="true"></canvas><strong>${esc(p.name)}</strong></span>
+    <span class="v-count">${art('votes')}<b>${esc(votes(p))}</b> vote</span>${arrow}</button>`).join('');
+  }else{
+ $('#columns').innerHTML='<span>Posisi</span><span>Player</span>'+others.map((c,i)=>'<span class="more '+(i?'last':'')+'">'+(c[0]==='votes'?'Total vote':c[1])+'</span>').join('')+'<span class="value">'+(key==='overall'?'Poin':label)+'</span>';
+ rows.innerHTML=ranking.map((p,i)=>`
+  <button class="row cols ${medal(i)}" data-player="${esc(p.name)}">
+  <span class="badge"><b>${i+1}.</b><canvas aria-hidden="true"></canvas></span>
+  <span class="person"><strong>${esc(p.name)}</strong>${tag(p)}</span>
+  ${others.map(([k],j)=>'<span class="more '+(j?'last':'')+'">'+(key==='overall'?place(p,k):esc(fmt(p,k)))+'</span>').join('')}
+  <span class="value">${esc(fmt(p,key))}</span>${arrow}</button>`).join('');
+  }
+  renderPodium(key);
+  rows.querySelectorAll('canvas').forEach((cv,i)=>skinView(cv,ranking[i],isVote?0:2,true));
+  filterRows();
+  await ready;
+  if(token!==revision)return;
+  playEntry(firstOpen);
+  firstOpen=false;
+ }catch(e){
+  if(token!==revision)return;
+  notice.hidden=false;
+  notice.innerHTML='Statistik server belum tersedia. <button>Coba lagi</button>';
+  notice.querySelector('button').onclick=renderBoard;
+ }
+}
+function filterRows(){
+ const q=query.value.trim().toLowerCase();
+ let count=0;
+ for(const row of rows.children){
+  row.hidden=!row.dataset.player.toLowerCase().includes(q);
+  if(!row.hidden)count++;
+ }
+ $('.empty').hidden=count!==0;
+ $('#matches').textContent=count+' pemain ditemukan.';
+}
+period.onchange=renderBoard;
+function selectTab(i){
+ active=i;query.value='';
+ history.replaceState(null,'','#'+categories[i][0]);
+ renderBoard();
+}
+categoriesBar.innerHTML=categories.map(([key,label],i)=>`<button data-idx="${i}">${art(key)}${label}</button>`).join('');
+categoriesBar.onclick=e=>{
+ const btn=e.target.closest('button');
+ if(!btn || active===+btn.dataset.idx)return;
+ selectTab(+btn.dataset.idx);
+ categoriesBar.scrollTo({left:btn.offsetLeft-categoriesBar.offsetLeft-(categoriesBar.clientWidth-btn.offsetWidth)/2,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'});
+};
+window.addEventListener('hashchange',()=>{active=tabIndex();query.value='';renderBoard()});
+query.oninput=filterRows;
+$('#clear').onclick=()=>{query.value='';filterRows();query.focus()};
+$('#find').onsubmit=e=>{e.preventDefault();filterRows();const found=rows.querySelectorAll('button:not([hidden])');if(found.length===1)found[0].click();else if(found.length)found[0].focus()};
+
+$('#find').insertAdjacentHTML('afterbegin',icon('search'));
+$('#board').onclick=e=>{
+ const button=e.target.closest('[data-player]');
+ if(!button)return;
+ const p=ranking.find(p=>p.name===button.dataset.player);
+ if(p)MawiStats.show(p,button);
+};
+const my=$('.my');
+function sync(){
+ my.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M12 2a5 5 0 1 0 0 10 5 5 0 1 0 0-10M3 22a9 8 0 0 1 18 0Z"/></svg>';
+ my.title='Login Minecraft';my.setAttribute('aria-label',my.title);
+ MawiStats.avatar(my);
+}
+my.onclick=()=>MawiStats.own(my);
+accountSession.watch(()=>{MawiStats.hide();sync()});
+window.addEventListener('mawi-logout',sync);
+$('#cart').innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M1 2h4l1 3h17l-3 11H7L4 5H1zm9 16a2 2 0 1 0 0 4 2 2 0 1 0 0-4m8 0a2 2 0 1 0 0 4 2 2 0 1 0 0-4"/></svg>';
+sync();
+renderBoard();
+ready.then(()=>{
+ if(new URLSearchParams(location.search).has('me')){
+  history.replaceState(null,'',location.pathname+location.hash);
+  if(accountSession.read())MawiStats.own(my);
+ }
+});
+  $('footer').innerHTML=`${STORE.footerLogo?`<a class="wordmark" href="./index.html#home" aria-label="MawiSMP"><img src="${esc(STORE.footerLogo)}" alt="MawiSMP" width="704" height="410"></a>`:''}
+   <p><strong>MawiSMP</strong> • All Rights Reserved.</p>
+   <div><a href="./index.html#tutorial">Tutorial Beli</a><a href="./index.html#rules">Rules</a><a href="${STORE.vote}" target="_blank" rel="noopener">Vote</a>
+   <a href="${STORE.discord}" target="_blank" rel="noopener">Discord</a><a href="${STORE.channel}" target="_blank" rel="noopener">WhatsApp</a><button data-action="copy">Copy IP</button></div>`;
+$('footer button').onclick=async()=>{
+ try{
+   await navigator.clipboard.writeText(STORE.ip);
+   $('#toast').textContent='IP disalin · '+STORE.ip;
+   setTimeout(()=>$('#toast').textContent='',2200);
+ }catch{window.prompt('Salin IP server',STORE.ip)}
+};
+})();

@@ -1,0 +1,64 @@
+# MawiStat 0.3.0 untuk MawiSMP
+
+Paket ini menyatukan toko, profil, dan leaderboard di Cloudflare Pages. Plugin mengirim data lewat HTTPS ke `/api/stats`. Website membaca data dari Cloudflare D1. MySQL opsional. Worker lama yang khusus cek rank tidak diperlukan.
+
+## 1. Siapkan website dan database
+
+1. Ekstrak ZIP di komputer. Gunakan isi folder `mawi-stat` sebagai root proyek. `public/` berisi website yang sudah siap, `functions/api/stats.js` menangani API. Folder `plugin/` berisi source Java.
+2. Di Cloudflare, buat **D1 SQL Database** bernama `mawi-stats`. Buka Console database itu. Jalankan kedua perintah dalam `schema.sql`. Kalau tabel players sudah ada, perintah kedua menambah tabel player_extra tanpa menghapus data lama.
+3. Buat proyek **Pages** dari repo Git yang berisi isi paket ini. Pilih preset None, kosongkan build command, dan set direktori output ke `public`. Jika folder mawi-stat ada di dalam repo, atur root proyek ke folder itu. Upload drag-and-drop file statis di dashboard tidak menjalankan folder functions.
+4. Di Settings proyek, tambahkan binding D1 bernama `DB` yang menunjuk ke `mawi-stats`. Buat secret terenkripsi `SYNC_KEY` dengan nilai acak minimal 32 karakter dari pengelola kata sandi. Deploy ulang. Jangan masukkan secret ke config.js, Git, atau chat.
+5. Buka `https://DOMAIN-PAGES/api/stats?view=smp&by=overall`. Sebelum ada pemain, respons JSON berisi `players: []` itu normal. Jika muncul halaman HTML, cek root dan Functions. HTTP 503 berarti binding DB perlu dicek.
+
+Alternatif tanpa Git setelah membuat proyek Pages dan binding yang sama, jalankan dari root paket dengan Wrangler yang sudah login.
+
+```sh
+npx wrangler pages deploy public --project-name NAMA-PROYEK
+```
+
+Jika toko ada di hosting terpisah, salin isi `public/` ke hosting toko. Di `config.js`, isi `statsUrl` dengan URL HTTPS lengkap yang berakhir di `/api/stats`. Di Pages isi variabel `STORE_ORIGIN` dengan origin toko, misalnya `https://shop.mawi.my.id` tanpa garis miring terakhir. Deploy ulang. Jika satu domain, biarkan `statsUrl: '/api/stats'`.
+
+## 2. Pasang plugin di Pterodactyl
+
+1. Pastikan PlaceholderAPI dan DonutTeams aktif. Jika upgrading, kosongkan antrean lama dan backup folder plugin. Stop server. Upload **MawiStat.jar** ke folder `plugins/` Minecraft dan gunakan satu versi saja. Start server untuk membuat konfigurasi. Plugin dibangun memakai Paper API 1.20.4. Uji di versi server lu sebelum produksi.
+2. Buka `plugins/MawiStat/config.yml` di panel. Ubah dua baris pertama. Ganti domain dengan alamat Pages dan isi api-key dengan nilai yang sama dengan SYNC_KEY.
+
+```yaml
+endpoint: 'https://DOMAIN-PAGES/api/stats'
+api-key: 'ISI_DI_PANEL_SAJA'
+```
+
+3. Biarkan `mysql.enabled: false` jika hanya memakai Pages. Restart server. Minta satu pemain yang punya team untuk online. Dari Console jalankan satu per satu, ganti NamaPlayer dengan nickname lengkap.
+
+```text
+papi parse NamaPlayer %donutteams_name%
+papi parse NamaPlayer %luckperms_primary_group_name%
+papi parse NamaPlayer %vault_eco_balance%
+papi parse NamaPlayer %excellenteconomy_balance_shards%
+mawistat check NamaPlayer
+mawistat sync
+mawistat status
+```
+
+4. Pastikan nama team sesuai. Kalau hasilnya persis `%donutteams_name%`, placeholder belum dikenali. Cek versi DonutTeams dan integrasi PlaceholderAPI lalu sesuaikan `team` di config.yml. Uji juga pemain tanpa team. String kosong membersihkan team lama. Teks umum seperti None, No Team, dan tanda minus disembunyikan di podium. Token yang gagal dibaca mempertahankan nilai terakhir.
+5. Tunggu sampai status menunjukkan `API OK (0)` dan `scan 0`. HTTP 401 berarti secret tidak cocok. Cek `https://DOMAIN-PAGES/api/stats?view=smp&player=NamaPlayer`, lalu buka `/leaderboard.html` atau klik Leaderboard di toko. Cache API bisa tertinggal hingga 5 menit setelah sinkronisasi. Pemain lama perlu online setidaknya satu kali. Scan rutin tiap 5 menit. Jika hanya playtime yang berubah, pembaruan bisa menunggu 15 menit.
+
+## 3. Vote, Bedrock dan skin
+
+- **Vote** dibiarkan kosong karena nama plugin belum diketahui. Jika pakai VotingPlugin, uji `papi parse NamaPlayer %VotingPlugin_Total_AllTime%` dan `papi parse NamaPlayer %VotingPlugin_Total_Monthly%`. Jika hasilnya angka mentah, isi `votes` dan `monthlyVotes` dengan placeholder masing-masing, restart dan sync. Total dan bulanan berbeda. Pilihan bulan memuat tiga bulan terakhir yang punya sampel. Bulan memakai WIB, sesuaikan waktu reset plugin vote. Data bulanan adalah nilai terakhir saat pemain terdeteksi, bukan riwayat yang diimpor.
+- **Bedrock** terdeteksi melalui Floodgate API jika tersedia di backend. Jika tidak, isi `bedrock-prefix` dengan prefix sebenarnya di config.yml. Jika prefix belum diketahui, platform bisa tampil “—”. Untuk login tanpa mengetik prefix, isi `rankCheck.prefixBedrock` di public/config.js dengan prefix yang sama. Gunakan nickname lengkap sesuai server untuk tes awal.
+- **Skin** dibaca dari tekstur profil Paper jika tersedia. Browser memuat PNG dari textures.minecraft.net. Tampilan standar Mawi dipakai jika skin tidak tersedia, termasuk sebagian akun Bedrock atau offline. Render memakai model lengan standar. Waktu sinkron terakhir bukan indikator online.
+- **Poin** dihitung di API sebelum dipotong ke Top 25. Kills, uang, shards, playtime, dan total vote masing-masing maksimal 20. Data kosong atau nol menyumbang 0. Selama vote belum aktif, maksimum 80. Peringkat yang sama mendapat poin sama, lalu nama mengurutkan tampilan. Top vote berisi maksimum 10 pemain.
+- **Privasi** profil dan statistik bersifat publik. Tampilan `view=smp` tidak menyertakan UUID. Endpoint API lama tanpa view tetap tersedia termasuk UUID. Login toko menyimpan nickname dan edisi lokal, tidak memverifikasi kepemilikan. Pengecekan rank checkout dan upgrade berbayar tetap mengikuti konfigurasi toko, terpisah dari tampilan statistik. Jangan gunakan profil sebagai bukti pembayaran.
+
+## 4. Source dan tes
+
+Untuk memperbarui tampilan dalam paket ini edit file di `public/`. Jika mengembangkan dari dua repo berdampingan, jalankan `bash build-store.sh ../Mawi-store` untuk menyalin ulang website dari repo toko. Perintah itu mengganti file yang sama di public. Database MySQL lama tetap memakai kolom lama. Data tambahan platform, skin, dan vote pada paket ini dikirim ke D1.
+
+```sh
+node test.mjs
+bash plugin/build.sh
+bash tests/run.sh
+```
+
+Tes memakai Node 24 dan Java 21. Setelah membangun ulang JAR, perbarui checksum jika ingin membagikannya.

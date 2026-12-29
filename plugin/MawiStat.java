@@ -10,7 +10,10 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 
 public final class MawiStat extends JavaPlugin implements Listener, ScanPlan.Reader {
-    private Method parse;
+    private Method parse, isBedrock;
+    private Object floodgate;
+    private String prefix;
+    private static final java.time.ZoneId WIB=java.time.ZoneId.of("Asia/Jakarta");
     private static final java.util.regex.Pattern NUMBER=java.util.regex.Pattern.compile("-?[0-9]+([.][0-9]+)?");
     private final Map<String,String> tokens=new LinkedHashMap<>();
     private ScanPlan scan;
@@ -21,9 +24,19 @@ public final class MawiStat extends JavaPlugin implements Listener, ScanPlan.Rea
     public void onEnable() {
         saveDefaultConfig();
         var cfg=getConfig();
-        for(String key:List.of("rank","team","money","shards","spawners")) {
+        for(String key:List.of("rank","team","money","shards","spawners","votes","monthlyVotes")) {
             String token=cfg.getString(key,"");
             if(!token.isBlank()) tokens.put(key,token);
+        }
+        prefix=cfg.getString("bedrock-prefix","").trim();
+        if(getServer().getPluginManager().isPluginEnabled("floodgate")) {
+            try {
+                Class<?> api=Class.forName("org.geysermc.floodgate.api.FloodgateApi");
+                floodgate=api.getMethod("getInstance").invoke(null);
+                isBedrock=api.getMethod("isFloodgatePlayer",UUID.class);
+            } catch(ReflectiveOperationException | LinkageError e) {
+                getLogger().warning("Floodgate API tidak tersedia, cek bedrock-prefix.");
+            }
         }
         int budget=cfg.getInt("sync.placeholders-per-tick",1);
         scan=new ScanPlan(List.copyOf(tokens.keySet()),budget,1_000_000L,System::nanoTime);
@@ -63,14 +76,30 @@ public final class MawiStat extends JavaPlugin implements Listener, ScanPlan.Rea
             if(!NUMBER.matcher(raw).matches()) return null;
             double n = Double.parseDouble(raw);
             if(Math.abs(n)>9007199254740991d || (n<0 && !key.equals("money"))) return null;
-            if(key.equals("spawners") && n!=Math.floor(n)) return null;
+            if(!key.equals("money") && !key.equals("shards") && n!=Math.floor(n)) return null;
             return n;
         } catch (ReflectiveOperationException | RuntimeException e) { return null; }
+    }
+    private String platform(Player p) {
+        if(isBedrock!=null && floodgate!=null) {
+            try { return Boolean.TRUE.equals(isBedrock.invoke(floodgate,p.getUniqueId()))?"Bedrock":"Java"; }
+            catch(ReflectiveOperationException | RuntimeException ignored) { }
+        }
+        if(prefix.isEmpty()) return null;
+        return p.getName().startsWith(prefix)?"Bedrock":"Java";
     }
     private Map<String,Object> vanilla(Player p) {
         var row = new LinkedHashMap<String,Object>();
         row.put("id",p.getUniqueId().toString());
         row.put("name",p.getName());
+        row.put("platform",platform(p));
+        // Only read the local profile. Never download a texture on the game thread.
+        try {
+            var skin=p.getPlayerProfile().getTextures().getSkin();
+            if(skin!=null && "textures.minecraft.net".equalsIgnoreCase(skin.getHost())
+                    && skin.getPath().matches("/texture/[0-9a-f]{32,64}"))
+                row.put("skin",skin.getPath().substring(9));
+        } catch(RuntimeException ignored) { }
         row.put("updated",System.currentTimeMillis());
         row.put("kills",p.getStatistic(Statistic.PLAYER_KILLS));
         row.put("deaths",p.getStatistic(Statistic.DEATHS));
@@ -89,6 +118,8 @@ public final class MawiStat extends JavaPlugin implements Listener, ScanPlan.Rea
     private void collect(Player p,Map<String,Object> values,boolean flush) {
         var row=vanilla(p);
         row.putAll(values);
+        if(values.get("monthlyVotes")!=null)
+            row.put("voteMonth",java.time.YearMonth.now(WIB).toString());
         if(mysql!=null) mysql.offer(row,flush);
         if(web!=null) web.offer(row,flush);
     }
