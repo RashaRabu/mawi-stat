@@ -1,5 +1,17 @@
 # MawiStat 0.3.0 untuk MawiSMP
 
+## Cloudflare Workers untuk toko yang sudah online
+
+Jika layar Cloudflare menampilkan **Deploy command**, gunakan Workers. Project API terpisah dari website toko. Langkah Pages di bawah hanya diperlukan jika ingin hosting toko dan API bersama.
+
+1. Sambungkan repo `RashaRabu/mawi-stat`, branch `main`, nama project `mawi-stats`. Kosongkan Build command. Gunakan `npx wrangler deploy` di root repo. Matikan Preview builds supaya branch percobaan tidak memakai database produksi.
+2. Wrangler 4 menghubungkan binding `DB` dengan D1 bernama `mawi-stats` atau membuatnya jika belum ada dan izin cukup. Kalau nama database lama berbeda, sesuaikan `database_name` sebelum deploy. Jika izin provisioning terbatas, periksa binding di dashboard dan tambahkan `database_id` ke entri D1 di wrangler.jsonc.
+3. Pada Worker, buka Settings → Variables and Secrets. Tambah secret `SYNC_KEY` acak minimal 32 karakter dan variabel teks `STORE_ORIGIN` berisi origin HTTPS toko tanpa garis miring terakhir. Simpan dan deploy. Jangan taruh kunci dalam Git atau berkas frontend.
+4. Buka alamat Worker. Status `database` dan `syncKeyConfigured` harus true. `tables` bisa false sampai sinkronisasi pertama. Worker membuat tabel yang belum ada saat menerima sinkronisasi dengan secret yang benar.
+5. Lanjut ke bagian 2. Gunakan URL Worker diikuti `/api/stats` untuk endpoint plugin dan `statsUrl` di config.js repo toko. Tes `/api/stats?view=smp&by=overall` setelah sync. Status GET 503 sebelum ada tabel berarti Worker masih menunggu sync pertama.
+
+## Alternatif Cloudflare Pages
+
 Paket ini menyatukan toko, profil, dan leaderboard di Cloudflare Pages. Plugin mengirim data lewat HTTPS ke `/api/stats`. Website membaca data dari Cloudflare D1. MySQL opsional. Worker lama yang khusus cek rank tidak diperlukan.
 
 ## 1. Siapkan website dan database

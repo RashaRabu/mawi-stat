@@ -5,3 +5,5 @@ plugins/
 *.db
 node_modules/
 *-queue.json*
+
+.wrangler/
