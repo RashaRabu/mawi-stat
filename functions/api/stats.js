@@ -106,7 +106,7 @@ async function trackDay(db,rows,day,write) {
 // Store indices so all boards share a single copy of every profile.
 async function snapshot(origin,env,warmOnly=false) {
   const day=wibDay()
-  const key=new Request(origin+'/api/stats?ranked=v4-'+day)
+  const key=new Request(origin+'/api/stats?ranked=v5-'+day)
   const cache=caches.default
   const hit=await cache.match(key)
   if(hit && (!warmOnly || hit.headers.has('X-Baseline'))) return warmOnly ? null : hit.json()
@@ -118,7 +118,7 @@ async function snapshot(origin,env,warmOnly=false) {
     if(!/no such table: rank_start/i.test(error.message)) console.warn('Rank history unavailable')
   }
   try {
-    await cache.put(key,Response.json(data,{headers:{'Cache-Control':'public, max-age=300',...(data.since?{'X-Baseline':'1'}:{})}}))
+    await cache.put(key,Response.json(data,{headers:{'Cache-Control':'public, max-age=30',...(data.since?{'X-Baseline':'1'}:{})}}))
   } catch { console.warn('Ranking cache unavailable') }
   return data
 }

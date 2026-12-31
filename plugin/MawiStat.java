@@ -47,7 +47,7 @@ public final class MawiStat extends JavaPlugin implements Listener, ScanPlan.Rea
         scan=new ScanPlan(List.copyOf(tokens.keySet()),budget,1_000_000L,System::nanoTime);
         int retry=Math.max(10,cfg.getInt("sync.retry-seconds",60));
         int playtime=Math.max(1,cfg.getInt("sync.playtime-only-seconds",900));
-        long interval=20L*Math.max(30,cfg.getInt("sync.interval-seconds",300));
+        long interval=20L*Math.max(30,cfg.getInt("sync.interval-seconds",60));
         try {
             parse = Class.forName("me.clip.placeholderapi.PlaceholderAPI")
                 .getMethod("setPlaceholders", OfflinePlayer.class, String.class);

@@ -1,5 +1,5 @@
 name: MawiStat
-version: 0.3.3
+version: 0.3.4
 main: id.mawi.MawiStat
 api-version: '1.20'
 depend: [PlaceholderAPI]

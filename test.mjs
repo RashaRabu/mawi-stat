@@ -104,6 +104,7 @@ const second=await (await call('?by=kills&page=2')).json()
 assert.equal(second.total,10000)
 assert.equal(second.players[0].kills,9972)
 const cached=[...cache.values()][0]
+assert.equal(cached.headers.get('Cache-Control'),'public, max-age=30')
 const stored=await cached.clone().json()
 assert.equal(stored.boards.kills.length,10000)
 assert.equal(stored.rows[stored.boards.kills[0]].places.kills,1)

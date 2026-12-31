@@ -1,6 +1,6 @@
 # MawiStat
 
-**Versi 0.3.3** — [Panduan pemasangan toko, profil dan leaderboard MawiSMP](PASANG.md). Website ada di `public/`. Gunakan `/api/stats?view=smp&by=overall` untuk skor lima kategori dan `/api/stats?view=smp&search=nama` untuk pencarian. Jalankan schema.sql terbaru sebelum memasang API, termasuk saat upgrade. Penjelasan di bawah tentang skor 0–10000 hanya berlaku untuk API lama tanpa view.
+**Versi 0.3.4** — [Panduan pemasangan toko, profil dan leaderboard MawiSMP](PASANG.md). Website ada di `public/`. Gunakan `/api/stats?view=smp&by=overall` untuk skor lima kategori dan `/api/stats?view=smp&search=nama` untuk pencarian. Jalankan schema.sql terbaru sebelum memasang API, termasuk saat upgrade. Penjelasan di bawah tentang skor 0–10000 hanya berlaku untuk API lama tanpa view.
 
 [![Build MawiStat](https://github.com/RashaRabu/mawi-stat/actions/workflows/build.yml/badge.svg)](https://github.com/RashaRabu/mawi-stat/actions/workflows/build.yml)
 
@@ -8,7 +8,7 @@ Plugin statistik **MawiSMP** untuk menyimpan data pemain ke MySQL dan menyediaka
 
 **[Unduh MawiStat.jar](https://github.com/RashaRabu/mawi-stat/raw/refs/heads/main/MawiStat.jar)** · [Source plugin](plugin/) · [Contoh konfigurasi](plugin/config.yml) · [API ranking](functions/api/stats.js)
 
-> **Versi uji 0.3.3** dikompilasi dengan Paper API 1.20.4. Kompatibilitas dengan Leaf 26.2 dan MySQL panel masih perlu diuji di server.
+> **Versi uji 0.3.4** dikompilasi dengan Paper API 1.20.4. Kompatibilitas dengan Leaf 26.2 dan MySQL panel masih perlu diuji di server.
 
 ## Cek TPS di Leaf
 
@@ -23,11 +23,13 @@ Gunakan console Pterodactyl saat jumlah pemain dan aktivitas relatif stabil. Cat
 
 Jalankan `mawistat sync` dan tunggu antrean kosong. Matikan server, cadangkan folder plugin, ganti JAR lama dengan satu `MawiStat.jar`, lalu nyalakan server. Konfigurasi dan tabel lama tetap bisa dipakai. Untuk upgrade dari 0.2.0 tidak perlu mengubah Pages atau database. Kunci lama players-per-tick diabaikan.
 
+Pada instalasi lama, ubah hanya `sync.interval-seconds` menjadi `60` dan restart server. Pengaturan bawaan baru tidak menimpa nilai tersimpan.
+
 Bagian berikut opsional di `plugins/MawiStat/config.yml`. Jika tidak ada, plugin memakai nilai ini.
 
 ```yaml
 sync:
-  interval-seconds: 300
+  interval-seconds: 60
   placeholders-per-tick: 1
   playtime-only-seconds: 900
   retry-seconds: 60
@@ -100,7 +102,7 @@ MySQL dan D1 menerima data secara terpisah dari plugin. Pages membaca D1 saja. P
 - Belum ada import offline, filter staff atau verifikasi status login LibreLogin. Uji dulu sebelum publikasi.
 - Data kosong yang tidak terbaca mempertahankan nilai terakhir. Team kosong berupa string kosong menghapus nama sebelumnya. UUID mengikuti server, perubahan nama pada cracked dapat memisahkan profil.
 - Skor sementara 0–10000 untuk minimal 5 jam dengan money dan shards valid. Posisi seri sama. Bobot kills 25, KD 20, money 20, shards 15 dan waktu 10 dinormalisasi dari 90. KD memakai pembagi minimal 1. Rank akun dan team hanya atribut. Belum ada mitigasi farming.
-- Setiap lokasi Cloudflare menyimpan profil, posisi dan urutan delapan kategori selama 5 menit. Sync atau kunjungan pertama setelah cache kedaluwarsa memicu perhitungan ulang. Batch lanjutan dapat terlihat pada jendela berikutnya. Pantau kuota D1 dan CPU Workers sebelum rilis publik. Belum diuji beban. Uji lokal dengan `node test.mjs` (Node 24) dan `bash tests/run.sh` setelah build. GitHub Actions juga menjalankan uji MySQL pada database sementara. Node tidak diperlukan untuk pemasangan plugin.
+- Setiap lokasi Cloudflare menyimpan profil, posisi dan urutan delapan kategori selama 30 detik. Sync atau kunjungan pertama setelah cache kedaluwarsa memicu perhitungan ulang. Batch lanjutan dapat terlihat pada jendela berikutnya. Pantau kuota D1 dan CPU Workers sebelum rilis publik. Belum diuji beban. Uji lokal dengan `node test.mjs` (Node 24) dan `bash tests/run.sh` setelah build. GitHub Actions juga menjalankan uji MySQL pada database sementara. Node tidak diperlukan untuk pemasangan plugin.
 
 ## Build ulang
 Dari root proyek jalankan `bash plugin/build.sh` di Linux dengan Java 21, curl, zip, unzip dan sha256sum. Script mengambil compiler Eclipse dan dependensi Paper lalu memeriksa SHA-256 sebelum kompilasi. Hasilnya MawiStat.jar. File plugin/config.yml adalah template publik. Ubah hanya salinan di panel server.
