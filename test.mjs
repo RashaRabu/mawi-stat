@@ -92,7 +92,8 @@ const online={id:crypto.randomUUID(),platform:'Java'}
 const profile=online.id.replaceAll('-','')
 const textureData=url=>btoa(JSON.stringify({textures:{SKIN:{url}}}))
 let javaUrl='http://textures.minecraft.net/texture/'+texture
-globalThis.fetch=async url=>{
+globalThis.fetch=async (url,options)=>{
+  assert.equal(options.redirect,"manual")
   requests++
   if(url.endsWith(profile))return Response.json({id:profile,properties:[{name:'textures',value:textureData(javaUrl)}]})
   return Response.json({hash:'c'.repeat(64),texture_id:texture})

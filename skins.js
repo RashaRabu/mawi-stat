@@ -19,7 +19,7 @@ async function lookup({source,id}) {
   let data
   try {
     const response=await fetch(url,{
-      redirect:'error',signal:controller.signal,
+      redirect:'manual',signal:controller.signal,
       headers:{'Accept':'application/json','User-Agent':'MawiStat/0.3.1 (+https://github.com/RashaRabu/mawi-stat)'}
     })
     if(!response.ok || response.status===204) throw new Error('provider-'+response.status)
@@ -37,7 +37,7 @@ export async function resolveSkin(origin,player) {
   if(player.skin) return Response.json({skin:player.skin})
   const account=identity(player)
   if(!account) return Response.json({skin:null})
-  const key=new Request(origin+'/skin-cache/v2/'+account.source+'/'+account.id)
+  const key=new Request(origin+'/skin-cache/v3/'+account.source+'/'+account.id)
   const cache=caches.default
   const cached=await cache.match(key)
   if(cached) return Response.json(await cached.json())
