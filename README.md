@@ -15,9 +15,7 @@ Plugin statistik **MawiSMP** untuk menyimpan data pemain ke MySQL dan menyediaka
 Worker membuat tabel baru pada sinkronisasi resmi berikutnya. Jika memakai Pages, jalankan kembali seluruh `schema.sql` tanpa menghapus tabel. Data kalender disimpan di D1. Plugin lama tetap bisa mengirim statistik dasar.
 
 - Pasang JAR 0.3.5 untuk First Join, streak aktif dan rekor streak. Pertahankan config.yml dan folder data. First Join berasal dari data pemain Paper. Streak mulai dihitung saat versi ini dipasang, tersimpan di data pemain, bertambah ketika membunuh pemain lain dan kembali nol setiap mati. Keluar dari server tidak memutus streak. Scan tambahan masuk antrean sekitar lima detik setelah join.
-- Hari berganti pukul 00.00 WIB, pekan mulai Senin. Statistik mengikuti saat sinkronisasi diterima. Selisih antar-scan yang melewati batas periode masuk ke periode baru. Kenaikan uang dan shards adalah saldo bersih. Nilai pertama yang terukur menjadi acuan jika belum ada saldo sebelumnya.
-- Periode awal hanya mencakup data yang tersedia. Worker menyimpan acuan hari ini, pekan ini dan pekan sebelumnya. Hitungan baru bergantung pada data First Join yang terkirim. Periksa biaya baca D1 dan penggunaan CPU saat jumlah pemain meningkat.
-- Tambahkan `summary=1` ke permintaan daftar SMP untuk laporan dan juara. `me=NamaPlayer` menampilkan posisi, nilai dan target untuk data publik, termasuk di luar halaman pertama. Uji lokal dengan `node test.mjs`.
+- Daftar SMP menyertakan waktu sinkronisasi terbaru di `updated`. `me=NamaPlayer` menampilkan posisi, nilai dan target untuk data publik, termasuk di luar halaman pertama. Uji lokal dengan `node test.mjs`.
 
 ## Cek TPS di Leaf
 

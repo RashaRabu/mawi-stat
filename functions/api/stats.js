@@ -1,4 +1,4 @@
-import {activityOps,activity,pruneActivity} from '../../activity.js'
+import {careerOps,loadCareers} from '../../activity.js'
 import {identity,resolveSkin,platformFor} from '../../skins.js'
 const fields = ['id','name','updated','kills','deaths','seconds','rank','team','money','shards','spawners']
 const monthPattern=/^[0-9]{4}-(0[1-9]|1[0-2])$/
@@ -41,7 +41,7 @@ async function sync(request,env) {
     extra.bind(p.id,p.updated,p.platform??null,p.skin??null,p.votes??null,
       JSON.stringify(p.monthlyVotes==null?{}:{[p.voteMonth]:p.monthlyVotes}))
   ])
-  await env.DB.batch([...activityOps(env.DB,data),...ops])
+  await env.DB.batch([...careerOps(env.DB,data),...ops])
   return new Response(null,{status:204})
 }
 function order(rows,key) {
@@ -93,7 +93,7 @@ async function trackDay(db,rows,day,write) {
       ops.push(insert.bind(day,ops.length,started,JSON.stringify(chunk)))
     }
     ops.push(db.prepare('DELETE FROM rank_start WHERE day < ?').bind(day))
-    await db.batch([...ops,...pruneActivity(db)])
+    await db.batch(ops)
     parts=await load()
   }
   if(!parts.length) return null
@@ -109,15 +109,16 @@ async function trackDay(db,rows,day,write) {
 // Store indices so all boards share a single copy of every profile.
 async function snapshot(origin,env,warmOnly=false) {
   const day=wibDay()
-  const key=new Request(origin+'/api/stats?ranked=v7-'+day)
+  const key=new Request(origin+'/api/stats?ranked=v8-'+day)
   const cache=caches.default
   const hit=await cache.match(key)
   if(hit && (!warmOnly || hit.headers.has('X-Baseline'))) return warmOnly ? null : hit.json()
   const rows=(await env.DB.prepare('SELECT p.*, e.platform, e.skin, e.votes, e.months FROM players p LEFT JOIN player_extra e ON p.id=e.id').all()).results
   const data=rank(rows)
-  try { data.insights=await activity(env.DB,rows) }
+  data.updated=rows.reduce((latest,p)=>Math.max(latest,p.updated),0)
+  try { await loadCareers(env.DB,rows) }
   catch(error) {
-    if(!/no such table: (activity_start|player_career)/i.test(error.message))console.warn('Activity unavailable')
+    if(!/no such table: player_career/i.test(error.message))console.warn('Career data unavailable')
   }
   try {
     data.since=await trackDay(env.DB,rows,day,warmOnly)
@@ -140,14 +141,13 @@ function race(list,index,value,position){
   return {name:p.name,position:position(p),score,updated:p.updated,
     target:i<0?null:{name:list[i].name,score:value(list[i]),position:position(list[i])}}
 }
-function shopView({rows,boards,since,insights},q,origin) {
+function shopView({rows,boards,since,updated},q,origin) {
   const error=(status,message)=>Response.json({error:message},{status})
   const by=q.get('by')||'overall'
   const month=q.get('month')
   if(month && (!monthPattern.test(month)||by!=='votes'))return error(400,'Bulan tidak valid')
   const me=(q.get('me')||'').trim().toLowerCase()
   const own=me?rows.filter(p=>p.name.toLowerCase()===me):[]
-  const summary=q.get('summary')==='1'?insights:undefined
   const publicRow=p=>({
     firstJoin:p.firstJoin,streak:p.streak,bestStreak:p.bestStreak,
     name:p.name,rank:p.rank,team:p.team,platform:platformFor(p),skin:p.skin,updated:p.updated,
@@ -203,7 +203,7 @@ function shopView({rows,boards,since,insights},q,origin) {
     list.forEach((t,i)=>t.position=i+1)
     const mine=own.length===1?race(list,list.findIndex(t=>t.members.includes(own[0])),t=>t.points,t=>t.position):null
     const result=filter?list.filter(t=>matches(t.name)||t.members.some(p=>matches(p.name))):list
-    return Response.json({by,page,summary,mine,total:result.length,teams:result.slice(offset,offset+limit).map(t=>({
+    return Response.json({by,page,updated,mine,total:result.length,teams:result.slice(offset,offset+limit).map(t=>({
       position:t.position,
       representative:t.position<=3?publicRow(t.members[0]):undefined,
       name:t.name,kills:t.kills,points:20*t.score/Math.max(1,rows.length-1),
@@ -227,7 +227,7 @@ function shopView({rows,boards,since,insights},q,origin) {
       list=list.concat(missing)
     }
   }
-  return Response.json({by,page,months,summary,mine,total:list.length,players:list.slice(offset,offset+limit).map(p=>({
+  return Response.json({by,page,months,updated,mine,total:list.length,players:list.slice(offset,offset+limit).map(p=>({
     ...publicRow(p),position:position(p)
   }))})
 }

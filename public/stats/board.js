@@ -128,8 +128,8 @@ const visibleRows=window.IntersectionObserver&&new IntersectionObserver(entries=
   if(item){portraits.delete(target);skinView(target,item.p,item.mode,true)}
  }
 },{rootMargin:'100px'});
-const pulse=$('#pulse'), personal=$('#personal');
-const metricLabels={kills:'Kills',deaths:'Deaths',money:'Uang',shards:'Shards',seconds:'Playtime',votes:'Vote',joined:'Pemain baru'};
+const personal=$('#personal');
+const metricLabels={kills:'Kills',money:'Uang',shards:'Shards',seconds:'Playtime',votes:'Vote'};
 const local=n=>n.toLocaleString('id-ID',{maximumFractionDigits:3});
 const dateWIB=n=>new Date(n).toLocaleString('id-ID',{timeZone:'Asia/Jakarta',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+' WIB';
 function quantity(k,n){
@@ -162,35 +162,6 @@ function personalCard(mine,key,user){
  <div class="race-track"><i style="width:${target?Math.max(0,Math.min(100,100*score/Math.max(target.score,.00001))):100}%"></i></div>
  <p>${goal}</p>${mine.updated?'<small>Sinkron akun · '+dateWIB(mine.updated)+'</small>':''}`;
 }
-let pulseTab='gainers',lastWeek=false;
-function renderPulse(info){
- pulse.hidden=!info;
- if(!info)return;
- const {report,periods}=info;
- const day=key=>new Date(key.slice(1)+'T00:00:00+07:00').toLocaleDateString('id-ID',{day:'numeric',month:'long',timeZone:'Asia/Jakarta'});
- const weekly=pulseTab==='champions',daily=pulseTab==='report';
- const columns=daily?['kills','deaths','money','joined'].map(key=>({key,value:report[key]})):info[weekly&&lastWeek?'previous':pulseTab];
- const caption=weekly?'Pencapaian per kategori · pekan mulai '+day(lastWeek?periods.lastWeek:periods.week):
- daily?'Aktivitas '+day(periods.day)+' · uang beredar dari seluruh saldo tersinkron':'Kenaikan saldo bersih · '+day(periods.day);
- pulse.innerHTML=`<div class="pulse-tabs">${[['gainers','Top Gainer'],['champions','Champions'],['report','Laporan']].map(([k,t])=>
- `<button data-tab="${k}" aria-pressed="${pulseTab===k}">${t}</button>`).join('')}</div>
- <div class="pulse-caption"><span>${caption}</span>${weekly?'<button id="week-toggle">'+(lastWeek?'Pekan ini':'Pekan lalu')+' ↔</button>':''}</div>
- <div class="pulse-grid ${pulseTab}">${columns.map(({key,names,value})=>{
-  const noData=daily?(value==null||(!report.active&&key!=='money')):!names.length;
-  return `<div class="pulse-item"><span>${art(key==='seconds'?'time':key==='joined'?'team':key)}${daily&&key==='money'?'Uang beredar':metricLabels[key]}</span>
-  <strong>${noData?'—':(daily||!['money','shards'].includes(key)?'':'+')+(key==='money'||key==='seconds'?quantity(key,value):local(value))}</strong>
-  ${daily?'':noData?'<small>Belum ada kenaikan</small>':'<b>'+esc(names[0])+'</b>'+(names.length>1?'<details><summary>+'+(names.length-1)+' seri</summary>'+names.slice(1).map(esc).join(', ')+'</details>':'')}</div>`
- }).join('')}</div>
- <small>${daily?'Pemain baru dihitung dari First Join yang tersinkron. ':''}Data sejak pencatatan aktif · WIB</small>`;
- pulse.onclick=e=>{
-  const btn=e.target.closest('button');
-  if(!btn)return;
-  if(btn.dataset.tab)pulseTab=btn.dataset.tab;
-  else lastWeek=!lastWeek;
-  renderPulse(info);
-  pulse.querySelector(btn.dataset.tab?'[data-tab="'+pulseTab+'"]':'#week-toggle')?.focus({preventScroll:true});
- };
-}
 $('#refresh-stats').onclick=()=>renderBoard();
 
 async function renderBoard(){
@@ -216,7 +187,7 @@ async function renderBoard(){
  notice.hidden=false;
  notice.textContent='Memuat statistik…';
  const user=accountSession.read();
- const params={by:keyFor(key),summary:1};
+ const params={by:keyFor(key)};
  if(user)params.me=MawiStats.ownName(user);
  personal.hidden=true;
  $('#sync-time').textContent='';
@@ -226,9 +197,8 @@ async function renderBoard(){
   const [data]=await Promise.all([request(params),ready]);
   if(token!==revision)return;
   $('#refresh-stats').disabled=false;
-  $('#sync-time').textContent=data.summary?.updated?'Sinkron terbaru · '+dateWIB(data.summary.updated):'';
+  $('#sync-time').textContent=data.updated?'Sinkron terbaru · '+dateWIB(data.updated):'';
   personalCard(data.mine,key,user);
-  renderPulse(data.summary);
   baseline.hidden=true;
   $('#voteCaption').hidden=true;
   if(key==='teams'){
@@ -266,7 +236,7 @@ async function renderBoard(){
  }catch(e){
   if(token!==revision)return;
   notice.hidden=false;
-  $('#refresh-stats').disabled=false;pulse.hidden=true;
+  $('#refresh-stats').disabled=false;
   notice.innerHTML='Statistik server belum tersedia. <button>Coba lagi</button>';
   notice.querySelector('button').onclick=renderBoard;
  }
