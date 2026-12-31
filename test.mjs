@@ -96,7 +96,7 @@ db.exec("BEGIN")
 const insert=db.prepare("INSERT INTO players(id,name,updated,kills,deaths,seconds,money,shards) VALUES(?,?,1,?,1,20000,10,10)")
 for(let i=0;i<9998;i++) insert.run(crypto.randomUUID(),'User'+i,i)
 const offline='12345678-1234-3000-b000-000000000001'
-db.prepare('UPDATE players SET id=? WHERE name=?').run(offline,'User123')
+db.prepare('UPDATE players SET id=?, money=NULL, shards=NULL WHERE name=?').run(offline,'User123')
 db.exec("COMMIT")
 const second=await (await call('?by=kills&page=2')).json()
 assert.equal(second.total,10000)
@@ -116,6 +116,15 @@ assert.equal((await (await smp('by=kills&page=395')).json()).players.at(-1).name
 assert.equal((await (await smp('by=overall&q=User123')).json()).players.some(p=>p.name==='User123'),true)
 assert.equal((await (await smp('by=teams&q=mawi')).json()).teams[0].position,1)
 assert.equal((await (await smp('by=votes&month=2026-12&q=mawi')).json()).players[0].position,1)
+for(const category of ['money','shards','votes','votes&month=2026-12']){
+  const search='by='+category+'&q=User123'
+  const results=await (await smp(search+'&includeUnranked=1')).json()
+  const p=results.players.find(p=>p.name==='User123')
+  assert.equal(p.position,null)
+  assert.equal(p.platform,'Java')
+  assert.equal((await (await smp(search)).json()).players.some(p=>p.name==='User123'),false)
+  assert.deepEqual(await (await smp('by='+category+'&includeUnranked=1')).json(),await (await smp('by='+category)).json())
+}
 console.log('Global leaderboard search and pages include offline Java accounts without a skin')
 db.close()
 assert.equal((await (await call('?by=seconds')).json()).total,10000)

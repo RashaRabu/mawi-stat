@@ -183,13 +183,10 @@ async function renderBoard(){
     for(const m of data.months||[])if(/^\d{4}-\d\d$/.test(m))period.add(new Option(monthLabel(m),m));
     period.value=params.month||'';
   }
-  if(!ranking.length){
-    notice.textContent=isVote?'Belum ada data vote yang tersinkron.':'Belum ada data untuk kategori ini.';
-    return;
-  }
-  notice.hidden=true;
+  notice.hidden=ranking.length>0;
+  if(!ranking.length)notice.textContent='Belum ada data untuk kategori ini. Cari nama untuk melihat profil.';
   $('#standings').hidden=false;
-  if(ranking[0].since && !(isVote&&period.value)){
+  if(ranking[0]?.since && !(isVote&&period.value)){
    baseline.hidden=false;
    baseline.textContent='Perubahan posisi sejak '+new Date(ranking[0].since).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jakarta'})+' WIB';
   }
@@ -223,24 +220,29 @@ function drawList(data){
   $('#playersTitle').textContent=query.value.trim()?total+' '+noun+' ditemukan':
    page===1?'Top '+Math.min(limit,total)+' '+noun:'Peringkat '+(start+1)+'–'+Math.min(start+limit,total);
   $('#matches').textContent=total+' '+noun+' ditemukan.';
-  $('.empty').hidden=total>0;
+  $('.empty').hidden=total>0||!query.value.trim();
+  $('#columns').hidden=!total;
+  if(!total&&!query.value.trim())$('#playersTitle').textContent='Cari pemain';
   pager.hidden=pages<=1;
   $('#prev').disabled=page<=1;
   $('#next').disabled=page>=pages;
   $('#page').textContent=page+' / '+pages+' · '+total+' '+noun;
   if(key==='teams'){ranking=[];teamBoard(data.teams);return}
   ranking=data.players;
+  const pending=p=>`<button class="row pending-stat" data-player="${esc(p.name)}">
+    <span aria-label="Belum berperingkat">—</span><canvas aria-hidden="true"></canvas>
+    <strong>${esc(p.name)}</strong><small>Belum ada data</small>${arrow}</button>`;
   const position=(p,i)=>p.position??p.places[keyFor(key)]??start+i+1;
   const others=key==='overall'?categories.slice(1,6):categories.slice(1,6).filter(([k])=>k!==key).slice(0,2);
   if(isVote){
    $('#columns').innerHTML='<span>Posisi</span><span>Pemain</span><span class="value">Vote</span>';
-   rows.innerHTML=ranking.map((p,i)=>`<button class="row cols ${medal(position(p,i)-1)}" data-player="${esc(p.name)}">
+   rows.innerHTML=ranking.map((p,i)=>p.position===null?pending(p):`<button class="row cols ${medal(position(p,i)-1)}" data-player="${esc(p.name)}">
     <span class="v-number">${position(p,i)}</span>
     <span class="person"><canvas aria-hidden="true"></canvas><strong>${esc(p.name)}</strong></span>
     <span class="v-count">${art('votes')}<b>${esc(votes(p))}</b> vote ${progress(p,key)}</span>${arrow}</button>`).join('');
   }else{
  $('#columns').innerHTML='<span>Posisi</span><span>Player</span>'+others.map((c,i)=>'<span class="more '+(i?'last':'')+'">'+(c[0]==='votes'?'Total vote':c[1])+'</span>').join('')+'<span class="value">'+(key==='overall'?'Poin':label)+'</span>';
- rows.innerHTML=ranking.map((p,i)=>`
+ rows.innerHTML=ranking.map((p,i)=>p.position===null?pending(p):`
   <button class="row cols ${medal(position(p,i)-1)}" data-player="${esc(p.name)}">
   <span class="badge"><b>${position(p,i)}.</b><canvas aria-hidden="true"></canvas></span>
   <span class="person"><strong>${esc(p.name)}</strong><span>${tag(p)} ${progress(p,key)}</span></span>
@@ -255,6 +257,7 @@ function loadList(page=1,delay=0,open=false){
  const key=categories[active][0];
  const params={by:keyFor(key),page,q:query.value.trim()};
  if(key==='votes'&&period.value)params.month=period.value;
+ if(params.q && key!=='teams')params.includeUnranked=1;
  $('#playersTitle').textContent='Memuat…';
  $('.empty').hidden=true;
  pager.hidden=true;

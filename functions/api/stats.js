@@ -188,14 +188,24 @@ function shopView({rows,boards,since},q,origin) {
       members:t.members.map(p=>({name:p.name,points:p.points,rank:p.rank}))
     }))})
   }
-  let list=boards[by==='overall'?'shopPoints':by].map(i=>rows[i])
+  const metric=by==='overall'?'shopPoints':by
+  let list=boards[metric].map(i=>rows[i])
   if(month)list=rows.filter(p=>p.months[month]!=null)
     .sort((a,b)=>b.months[month]-a.months[month]||a.name.localeCompare(b.name))
   const months=by==='votes'?[...new Set(rows.flatMap(p=>Object.keys(p.months)))].sort().reverse().slice(0,3):undefined
   const positions=month?new Map(list.map((p,i)=>[p,i+1])):null
-  if(filter) list=list.filter(p=>matches(p.name))
+  const position=p=>(month?positions.get(p):p.places[metric])??null
+  if(filter){
+    list=list.filter(p=>matches(p.name))
+    // Missing placeholders do not earn a place, but the profile still exists.
+    if(q.get('includeUnranked')==='1'){
+      const missing=rows.filter(p=>position(p)===null && matches(p.name))
+        .sort((a,b)=>a.name.localeCompare(b.name))
+      list=list.concat(missing)
+    }
+  }
   return Response.json({by,page,months,total:list.length,players:list.slice(offset,offset+limit).map(p=>({
-    ...publicRow(p),position:month?positions.get(p):p.places[by==='overall'?'shopPoints':by]
+    ...publicRow(p),position:position(p)
   }))})
 }
 
