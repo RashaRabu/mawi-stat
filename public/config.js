@@ -23,7 +23,7 @@ const STORE = {
   // Kosong = minta admin memeriksa rank di WhatsApp sebelum pembayaran.
   // Isi prefixBedrock sesuai Floodgate, misalnya '.'. null = belum diketahui.
   rankCheck: {
-    get url(){return STORE.statsUrl}, prefixBedrock: '.', tanpaRank: ['default'],
+    get url(){return STORE.statsUrl}, prefixBedrock: '.', tanpaRank: ['default','casio'],
     // Alias nama grup LuckPerms ke id rank. Contoh { vip: 'nike' }.
     grup: {}, usiaMaksimalMenit: 30
   },

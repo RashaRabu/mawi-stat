@@ -327,27 +327,30 @@ async function fetchRank(name, edition, cfg) {
   const timer=setTimeout(()=>controller.abort(),5000);
   try {
     const url=new URL(cfg.url,location.href);
-    if(cfg.url===STORE.statsUrl)url.searchParams.set('view','smp');
+    if(cfg.url===STORE.statsUrl)url.searchParams.set('view','rank');
     url.searchParams.set('player',name);
     url.searchParams.set('edition',edition);
     const response=await fetch(url,{signal:controller.signal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});
     if(response.status===404) return {manual:true,message:'Nickname belum ditemukan. Periksa ejaan dan edisi. '+manualCheck};
+    if(response.status===409)return {manual:true,message:'Ada lebih dari satu profil dengan nickname ini. '+manualCheck};
     if(!response.ok) throw Error();
     const data=await response.json();
     if(typeof data.name!=='string' || data.name.toLowerCase()!==name.toLowerCase() ||
        ((data.platform||data.edition) && (data.platform||data.edition)!==edition) || typeof data.rank!=='string') throw Error();
     const updated=Number(data.updated);
     const age=Date.now()-(updated<1e12?updated*1000:updated);
-    if(!Number.isFinite(age) || age < -60000 || age > cfg.usiaMaksimalMenit*60000)
+    if(!Number.isFinite(age) || updated<=0 || age < -60000)
       return {manual:true,message:'Data rank belum diperbarui. '+manualCheck};
-    const group=data.rank.trim().toLowerCase();
-    if(cfg.tanpaRank.includes(group)) return {id:'',message:'Belum punya rank berbayar.'};
+    const stale=age>cfg.usiaMaksimalMenit*60000;
+    const group=data.rank.replace(/§[0-9a-fklmnorx]/gi,'').trim().toLowerCase();
+    const prefix=stale?'Rank terakhir di MawiStat · ':'Rank terdeteksi · ';
+    if(cfg.tanpaRank.includes(group)) return {id:'',stale,message:prefix+'Casio. Belum ada rank berbayar.'};
     const id=Object.hasOwn(cfg.grup,group) ? cfg.grup[group] : group;
     const rank=STORE.ranks.find(r=>r.id===id);
-    if(!rank) return {manual:true,message:'Grup pemain perlu dicek admin.'};
+    if(!rank) return {manual:true,message:prefix+(group||'tidak diketahui')+'. Grup perlu dicek admin.'};
     const permanent=typeof data.permanent==='boolean'?data.permanent:null;
     const suffix=permanent===true?' permanen':permanent===false?' sementara':'';
-    return {id,permanent,message:'Rank terdeteksi · '+rank.nama+suffix};
+    return {id,permanent,stale,message:prefix+rank.nama+suffix};
   } catch {
     return {manual:true,message:'Data rank belum bisa dibaca. '+manualCheck};
   } finally {clearTimeout(timer);}
@@ -371,6 +374,7 @@ function assessRank(row, result) {
     return {blocked:true,message:status('Upgrade hanya untuk rank permanen.')};
   if(source>=0 && !p.hari && !c.from && result.permanent!==false && canUpgradeRank(p))
     return {offer:result.id,manual:true,message:status('Pilih upgrade untuk membayar selisih harga.')};
+  if(result.stale)return {manual:true,message:status('Data lebih dari '+STORE.rankCheck.usiaMaksimalMenit+' menit. Admin perlu mengonfirmasi rank dan masa berlaku.')};
   if(c.from && result.permanent==null)
     return {manual:true,message:status('Admin perlu memastikan rank asal permanen.')};
   return result;
@@ -454,13 +458,15 @@ function stepper(p,qty=quantityStep(p),index='') {
 }
 function orderForm(p,mode) {
   const gifting=mode==='gift';
-  const before=STORE.ranks.slice(0,STORE.ranks.findIndex(r=>r.id===p.id));
-  const canUpgrade=canUpgradeRank(p);
-  if(mode==='upgrade' && !canUpgrade) return;
-  popup((gifting?'Gift · ':mode==='upgrade'?'Upgrade ke ':'')+label(p),`<form id="order">
-    ${gifting?'<h3>Nickname penerima</h3>'+personFields():''}
-    ${mode==='upgrade'?'<p class="source-rank" role="status"></p>':''}
-    ${canUpgrade?`<label>Pilihan rank<select name="from"><option value="">Beli rank baru</option>${before.map(r=>`<option value="${r.id}">Upgrade dari ${esc(r.nama)}</option>`).join('')}</select></label><p class="hint"></p>`:''}
+  const upgrading=mode==='upgrade';
+  const detect=upgrading || (gifting && canUpgradeRank(p));
+  const guest=upgrading && !user;
+  if(upgrading && !canUpgradeRank(p))return;
+  popup((gifting?'Gift · ':upgrading?'Upgrade ke ':'')+label(p),`<form id="order">
+    ${gifting||guest?'<h3>'+(guest?'Login Minecraft':'Nickname penerima')+'</h3>'+personFields():''}
+    ${detect?`<div class="rank-lookup"><p class="source-rank" role="status"></p>
+      <button type="button" class="link retry-rank" hidden>Cek ulang</button></div>
+      <p class="hint"></p>`:''}
     ${quantityStep(p)>1?`<p>${quantityStep(p)} key seharga ${rp(quote(p).total)}. Pilih kelipatan ${quantityStep(p)}.</p>`:''}
     ${p.type==='keys'?`<div class="packs">${keyChoices(p).map(n=>`<button type="button" data-action="pack" data-id="${n}">${n} keys</button>`).join('')}</div>
       ${p.bonus.map(([n,b])=>`<p>Mulai ${n} key, bonus ${b} key</p>`).join('')}`:''}
@@ -468,58 +474,93 @@ function orderForm(p,mode) {
     <button class="btn wide">${p.harga==null?'Konsultasi via WhatsApp':'Masukkan ke keranjang'}</button>
     </form>`);
   const form=$('#order');
-  if(mode==='upgrade') {
-    form.elements.from.options[0].textContent='Pilih rank asal';
-    form.elements.from.required=true;
-  }
+  const submit=form.querySelector('.btn.wide');
   const quantity=()=>Number(form.elements.qty?.value??1);
-  const from=()=>form.elements.from?.value||'';
-  form.oninput=()=>{
-    if(form.elements.from) $('.hint').textContent=from()?'Harga upgrade berlaku setelah rank permanen dikonfirmasi.':mode==='upgrade'?'Pilih rank permanen yang sekarang kamu miliki.':'';
-    if(mode==='upgrade' && !from()) {$('#quote').textContent='';return;}
+  let source='',checked='',revision=0,timer;
+  const showQuote=()=>{
     const input=form.elements.qty;
     if(input && !input.validity.valid) {
       $('#quote').textContent=quantityStep(p)>1?`Pilih kelipatan ${input.step} dari ${input.min} sampai ${input.max}.`:'Pilih 1–999';
       return;
     }
-    const q=quote(p,quantity(),from());
-    const diff=from()?'<div class="upgrade-math"><span>'+esc(find(from()).nama)+' → '+esc(p.nama)+'</span><b>'+rp(p.harga)+' − '+rp(find(from()).harga)+' = '+rp(q.base)+'</b></div>':'';
-    $('#quote').innerHTML=diff+price(p,q)+rewardSection(q,from())+(q.bonus?`<em>+ ${q.bonus} bonus · Total ${quantity()+q.bonus} key</em>`:'');
+    const q=quote(p,quantity(),source);
+    const diff=source?'<div class="upgrade-math"><span>'+esc(find(source).nama)+' → '+esc(p.nama)+'</span><b>'+rp(p.harga)+' − '+rp(find(source).harga)+' = '+rp(q.base)+'</b></div>':'';
+    $('#quote').innerHTML=diff+price(p,q)+rewardSection(q,source)+(q.bonus?`<em>+ ${q.bonus} bonus · Total ${quantity()+q.bonus} key</em>`:'');
   };
-  form.oninput();
-  if(mode==='upgrade'){
-    const status=form.querySelector('.source-rank');
-    status.textContent=user?'Mengecek rank '+user.nick+'…':'Pilih rank asal. Login saat checkout untuk pengecekan.';
-    if(user){
-      form.elements.from.disabled=true;
-      form.querySelector('button').disabled=true;
+  const person=()=>gifting||guest?{edition:form.elements.edition.value,nick:form.elements.nick.value.trim()}:user;
+  function detectRank(delay=0){
+    const current=person(),version=++revision;
+    const status=form.querySelector('.source-rank'),retry=form.querySelector('.retry-rank');
+    const hint=form.querySelector('.hint');
+    clearTimeout(timer);
+    checked=source='';
+    submit.disabled=true;
+    retry.hidden=true;
+    hint.textContent='';
+    form.querySelector('#quote').replaceChildren();
+    if(!validUser(current)){
+      status.textContent='Isi nickname dan pilih edisi untuk cek rank di MawiStat.';
+      return;
     }
-    if(user)Promise.resolve(rankLookup(user)).then(result=>{
-      if(!form.isConnected)return;
-      status.textContent=result.message;
-      if(result.manual){
-        form.elements.from.disabled=false;
-        form.querySelector('button').disabled=false;
+    status.textContent='Mengecek rank '+current.nick+' di MawiStat…';
+    timer=setTimeout(async()=>{
+      const result=await rankLookup(current);
+      if(!form.isConnected || !modal.open || version!==revision)return;
+      const address=recipientKey(current);
+      if(!validUser(person()) || address!==recipientKey(person()))return;
+      checked=address;
+      status.textContent=displayUser(current)+' · '+result.message;
+      retry.hidden=false;
+      const target=rankTier(p.id);
+      const eligible=result.id && rankTier(result.id)<target && result.permanent!==false;
+      if(eligible){
+        source=result.id;
+        hint.textContent=(result.stale?'Data lebih dari '+STORE.rankCheck.usiaMaksimalMenit+' menit. ':'')+
+          'Estimasi upgrade. Admin akan memastikan rank asal permanen.';
+      }else if(result.manual){
+        if(upgrading){
+          hint.textContent='Cek ulang setelah sinkronisasi atau hubungi admin untuk upgrade.';
+          const link=document.createElement('a');
+          link.className='link';link.textContent='Tanya admin';
+          link.href=wa('Halo Admin MawiSMP! Tolong cek rank '+displayUser(current)+' untuk upgrade ke '+p.nama+'.');
+          hint.append(' ',link);
+          return;
+        }
+        hint.textContent='Harga pembelian baru. Admin akan memeriksa rank penerima sebelum pembayaran.';
+      }else if(upgrading || (result.id && rankTier(result.id)>=target && result.permanent!==false)){
+        hint.textContent=!result.id?'Pilih pembelian rank baru untuk Casio.':
+          result.permanent===false?'Rank sementara tidak bisa di-upgrade.':
+          'Pilih rank tujuan yang lebih tinggi dari '+find(result.id).nama+'.';
         return;
+      }else{
+        hint.textContent='Harga pembelian rank baru.';
       }
-      const choice=before.some(r=>r.id===result.id);
-      if(!choice||result.permanent===false){
-        status.textContent+=' Upgrade hanya tersedia dari rank permanen yang lebih rendah.';
-        form.elements.from.disabled=true;
-        form.querySelector('button').disabled=true;
-        return;
-      }
-      form.elements.from.value=result.id;
-      form.querySelector('button').disabled=false;
-      form.oninput();
-    });
+      submit.disabled=false;
+      submit.textContent=guest?'Login dan masukkan ke keranjang':'Masukkan ke keranjang';
+      showQuote();
+    },delay);
+  }
+  if(detect){
+    form.querySelector('.retry-rank').onclick=()=>detectRank();
+    form.oninput=()=>detectRank(400);
+    detectRank();
+  }else{
+    form.oninput=showQuote;
+    showQuote();
   }
   form.onsubmit=e=>{
     e.preventDefault();
-    if(mode==='upgrade' && (!from()||form.querySelector('button').disabled))return;
-    const gift=gifting?getPerson(form):null;
-    if(gifting&&!gift) return;
-    add(p,quantity(),from(),gift);
+    if(submit.disabled)return;
+    const current=gifting||guest?getPerson(form):user;
+    if((gifting||guest)&&!current)return;
+    if(detect && (!current||checked!==recipientKey(current))){detectRank();return;}
+    if(upgrading&&!source)return;
+    if(guest){
+      if(!accountSession.write(current)){tell('Izinkan penyimpanan situs untuk login.');return;}
+      user=current;
+      header();
+    }
+    add(p,quantity(),source,gifting?current:null);
   };
 }
 function add(p,qty=1,from='',gift=null) {
@@ -612,7 +653,7 @@ function drawCart(){
 function tutorial() {
   return heading('TUTORIAL BELI')+`<section class="box guide">${[
     ['1. Login Minecraft','Buka ikon akun di kanan atas, pilih Java atau Bedrock, lalu isi nickname persis seperti di game.'],
-    ['2. Pilih produk','Buka Ranks, Shards atau Crate Keys. Tekan ikon info untuk melihat detail.'+(STORE.upgradeRank?' Untuk upgrade, pilih rank permanen yang kamu punya.':'')+' Status rank pembeli atau penerima gift muncul di keranjang.'],
+    ['2. Pilih produk','Buka Ranks, Shards atau Crate Keys. Tekan ikon info untuk melihat detail.'+(STORE.upgradeRank?' Untuk upgrade, pilih rank tujuan. MawiStat mendeteksi rank asal dari nickname dan edisi kamu atau penerima gift.':'')+' Status rank pembeli atau penerima gift muncul di keranjang.'],
     ['3. Masukkan ke keranjang','Gunakan ikon keranjang untuk diri sendiri atau ikon hadiah untuk player lain. Pastikan edisi dan nickname penerima gift sudah benar.'],
     ['4. Checkout lewat WhatsApp','Buka keranjang, periksa jumlah dan total harga, lalu setujui aturan pembelian. Tekan tombol WhatsApp dan kirim pesan yang sudah disiapkan. Admin akan mengecek rank sebelum memproses pembayaran.'],
     ['5. Bayar lewat QRIS','Tunggu admin mengonfirmasi harga dan mengirim QRIS. Setelah membayar, kirim bukti pembayaran di chat yang sama. Admin akan memproses pembelianmu.']

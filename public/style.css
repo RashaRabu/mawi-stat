@@ -270,4 +270,8 @@ nav b{font-size:.8rem;top:3px;right:5px;min-width:19px}
 .upgrade-math span{display:block;color:#acfa75;font-weight:700}
 .upgrade-math b{font-size:.85rem;color:#ddd}
 #order .hint{color:#c2cad0;font-size:.88rem}
-#order select:disabled{opacity:1;color:#b8ef93}
+#order .rank-lookup{display:flex;align-items:center;background:#30363b;border-radius:7px;margin-top:14px;gap:8px}
+#order .source-rank{margin:0;flex:1;font-size:.86rem;line-height:1.6}
+#order .retry-rank{margin-right:14px;font-size:.8rem;white-space:nowrap}
+#order .editions{grid-template-columns:1fr 1fr;margin-top:12px}
+#order .btn:disabled{background:#393f44;color:#b8c2cb;cursor:default}
