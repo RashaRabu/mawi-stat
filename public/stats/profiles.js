@@ -93,7 +93,8 @@ const clean=s=>String(s??'').replace(/§[0-9a-fklmnorx]/gi,'').trim();
 function player(row){
  if(!row || typeof row.name!=='string'||!Number.isFinite(row.points)||!row.places)
    throw Error('API belum mendukung profil SMP.');
- const rank=clean(row.rank)||'—';
+ const group=clean(row.rank);
+ const rank=group.toLowerCase()==='default'?'Casio':(group||'—');
  const team=clean(row.team);
  const seconds=row.seconds;
  const prefix=STORE.rankCheck.prefixBedrock;
