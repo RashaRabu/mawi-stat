@@ -200,14 +200,14 @@ dialog .v3 .stage{height:218px}
 .silver{--medal:#d8edff;--tint:#c2d3e4;--shadow:#6487a8}
 .bronze{--medal:#ffae70;--tint:#eaa781;--shadow:#aa5733}
 #podium{display:grid;grid-template-columns:1.46fr 1fr 1fr;gap:16px}
-.place{position:relative;min-width:0;display:flex;flex-direction:column;isolation:isolate;overflow:hidden;background:#24282e;text-align:left;border-radius:11px;box-shadow:0 5px 16px #0002}
-.place:after{position:absolute;inset:0;content:"";pointer-events:none;border:1px solid #ffffff17;border-radius:inherit}
+.place{position:relative;min-width:0;display:flex;flex-direction:column;isolation:isolate;overflow:hidden;background:color-mix(in srgb,var(--rank) 10%,#1b1e24);text-align:left;border-radius:11px;box-shadow:0 5px 16px #0002}
+.place:after{position:absolute;inset:0;content:"";pointer-events:none;border:1px solid color-mix(in srgb,var(--rank) 40%,transparent);border-radius:inherit}
 .place button{text-align:left;outline-offset:-3px}
 .place .num{pointer-events:none}
 .place.gold .desc{width:fit-content;max-width:58%}
 .scene{display:block;position:relative;isolation:isolate;overflow:hidden;width:100%;height:clamp(152px,17vw,196px)}
 /* Dua bidang solid, dengan batas diagonal di belakang skin. */
-.scene:before{content:"";position:absolute;inset:0;background:var(--field);clip-path:polygon(0 0,100% 0,100% 88%,0 43%);z-index:-1}
+.scene:before{content:"";position:absolute;inset:0;background:color-mix(in srgb,var(--rank) 33%,var(--field));clip-path:polygon(0 0,100% 0,100% 88%,0 43%);z-index:-1}
 .gold .scene{position:absolute;inset:0;height:100%;aspect-ratio:auto;container-type:inline-size;z-index:-1}
 .gold .scene:before{clip-path:polygon(0 0,100% 0,100% 72%,0 29%)}
 .scene canvas,.badge canvas{display:block;position:absolute;height:100%;bottom:-2%;right:0;filter:drop-shadow(0px 4px 4px #0004);pointer-events:none}

@@ -34,7 +34,11 @@ h2 span{color:var(--lime);margin-right:8px;font-size:14px}
 .stat svg{width:19px;height:19px}
 .stat dd{font-size:15px;font-weight:700;text-align:right;overflow-wrap:anywhere;line-height:1.35}
 .v1 .stage:after,.v3 .stage:after{content:"";position:absolute;bottom:14px;left:50%;transform:translateX(-50%);width:126px;height:18px;border-radius:50%;background:#14141494;z-index:-1}
-.v3 .card{background:#222}
+.v3 .card{--base:color-mix(in srgb,var(--rank) 5%,#191c21);background:var(--base);border:1px solid color-mix(in srgb,var(--rank) 36%,#222)}
+.v3 .card :is(.achieve,.breakdown,.stat){background:color-mix(in srgb,var(--rank) 8%,#23272e)}
+.v3 .card .stat{box-shadow:inset 0 2px color-mix(in srgb,var(--rank) 23%,#222),inset 0 -4px #11151a}
+.v3 .card :is(.breakdown strong,.achieve summary b){color:var(--rank)}
+.v3 .card .card-btn{color:var(--rank);background:color-mix(in srgb,var(--rank) 13%,#181b21);border:1px solid color-mix(in srgb,var(--rank) 42%,#181b21)}
 .v3 .stage{height:260px;background:linear-gradient(#10151240,#222 98%),repeating-conic-gradient(#36403a 0% 25%,#303932 0% 50%) 50% / 44px 44px}
 .v3 .skin{height:100%}
 .v3 .meta{margin-top:8px}
@@ -101,8 +105,8 @@ dialog .v3 .stage{height:218px}
 .balance{color:inherit;font:inherit;letter-spacing:inherit;text-align:left;overflow-wrap:anywhere;text-decoration:underline dotted #939393;text-underline-offset:4px}
 .balance:hover,.balance:focus-visible{color:#a3ef66}
 #profile .stage{
- background:linear-gradient(0deg,#222 0,transparent 58%),linear-gradient(115deg,#16181cd9,transparent 67%),
- repeating-linear-gradient(132deg,#ffffff08 0 18px,transparent 18px 46px),color-mix(in srgb,var(--tone) 50%,#15171a)
+ background:linear-gradient(0deg,var(--base) 0,transparent 58%),linear-gradient(115deg,#16181cd9,transparent 67%),
+ repeating-linear-gradient(132deg,#ffffff08 0 18px,transparent 18px 46px),color-mix(in srgb,var(--rank) 55%,#15171a)
 }
 .banner-rank{position:absolute;z-index:-1;font-size:clamp(48px,15vw,86px);line-height:1;letter-spacing:-4px;text-transform:uppercase;font-weight:900;color:#ffffff24;transform:skewY(-9deg);max-width:100%;overflow:hidden;white-space:nowrap}
 .profile-actions,.card-export{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:13px}

@@ -23,7 +23,7 @@ function renderPodium(key){
  $('#podium').innerHTML=ranking.slice(0,3).map((p,i)=>{
   const total=key==='votes'?votes(p)+' vote':fmt(p,key,true);
   const team=p.team;
-  return `<div class="place ${medal(i)}">
+  return `<div class="place ${medal(i)}" style="--rank:${p.rc}">
    <button class="scene" aria-label="Putar selebrasi ${esc(p.name)}" title="Klik untuk selebrasi"><canvas aria-hidden="true"></canvas></button>
    <span class="num" aria-hidden="true">${key==='votes'&&period.value?i+1:p.places[keyFor(key)]??i+1}</span>
    <button class="desc" data-player="${esc(p.name)}" aria-label="Lihat profil ${esc(p.name)}, peringkat ${key==='votes'&&period.value?i+1:p.places[keyFor(key)]??i+1}, ${esc(total)}">

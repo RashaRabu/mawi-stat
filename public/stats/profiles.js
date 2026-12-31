@@ -88,7 +88,11 @@ root.innerHTML=`<link rel="stylesheet" href="stats/profile.css">
 const $=sel=>root.querySelector(sel);
 const modal=$('#profile'), main=$('main');
 
-const rankColors={crocs:'#a3ec62',nike:'#7ab9ff',dior:'#ffa6dd',rolex:'#ffcf5e',gucci:'#c399ff',mawi:'#c894ff',custom:'#ffdf82'};
+// Use the same colors as the store, with Casio for the default server group.
+const rankColors=new Map([['casio','#89c4ff'],['voter','#ffc85b'],['media','#ff9787']]);
+for(const {id,warna} of STORE.ranks){
+ if(/^#[a-f0-9]{6}$/i.test(warna))rankColors.set(id,warna);
+}
 const clean=s=>String(s??'').replace(/§[0-9a-fklmnorx]/gi,'').trim();
 function player(row){
  if(!row || typeof row.name!=='string'||!Number.isFinite(row.points)||!row.places)
@@ -99,7 +103,7 @@ function player(row){
  const seconds=row.seconds;
  const prefix=STORE.rankCheck.prefixBedrock;
  return {
-   ...row,kd:row.kd??row.kills/Math.max(1,row.deaths),rank,rc:Object.hasOwn(rankColors,rank.toLowerCase())?rankColors[rank.toLowerCase()]:'#cfd5df',
+   ...row,kd:row.kd??row.kills/Math.max(1,row.deaths),rank,rc:rankColors.get(rank.toLowerCase())??'#cfd5df',
    team:/^(?:-|none|null|no team|no_team|tidak ada|belum ada|%.*%)?$/i.test(team)?'':team,
    platform:row.platform||(prefix?(row.name.startsWith(prefix)?'Bedrock':'Java'):'—'),
    time:Math.floor(seconds/3600)+'j '+String(Math.floor(seconds/60)%60).padStart(2,'0')+'m',
@@ -246,10 +250,10 @@ function render(p){
   if(key==='team'&&!p.team)val='Belum ada';
   return '<div class="stat" style="--tone:'+tone+'"><dt>'+pixel(row)+label+'</dt><dd>'+esc(val)+'</dd></div>';
  }).join('');
- main.innerHTML=`<section class="design v3"><article class="card"><div class="stage" style="--tone:${p.rc}"><span class="banner-rank" aria-hidden="true">${esc(p.rank)}</span>
+ main.innerHTML=`<section class="design v3"><article class="card" style="--rank:${p.rc}"><div class="stage"><span class="banner-rank" aria-hidden="true">${esc(p.rank)}</span>
  <canvas tabindex="0" role="button" title="Ketuk untuk selebrasi · Geser untuk memutar" aria-label="Skin ${esc(p.name)}. Ketuk atau tekan Enter untuk selebrasi." class="skin"></canvas>
  <button class="turn" aria-label="Putar skin">${icon('spin')}</button></div>
- <div class="identity"><h3>${esc(p.name)}</h3><div class="meta"><span style="--rank:${p.rc}" class="rank">${icon('rank')}${esc(p.rank)}</span></div></div>
+ <div class="identity"><h3>${esc(p.name)}</h3><div class="meta"><span class="rank">${icon('rank')}${esc(p.rank)}</span></div></div>
  <div class="profile-actions"><button class="versus">Bandingkan</button><button class="card-btn">Player Card</button></div>
  <div class="card-export"></div>
  <div class="breakdown"><div><b>Overall ${place(p,'overall')} ${movement(p,'overall')}</b><strong>${points(p.points)} / 100</strong></div><ul>
