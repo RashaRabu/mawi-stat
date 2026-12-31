@@ -29,7 +29,7 @@ async function lookup({source,id}) {
   try {
     const response=await fetch(url,{
       redirect:'manual',signal:controller.signal,
-      headers:{'Accept':'application/json','User-Agent':'MawiStat/0.3.4 (+https://github.com/RashaRabu/mawi-stat)'}
+      headers:{'Accept':'application/json','User-Agent':'MawiStat/0.3.5 (+https://github.com/RashaRabu/mawi-stat)'}
     })
     if(!response.ok || response.status===204) throw new Error('provider-'+response.status)
     data=await response.json()

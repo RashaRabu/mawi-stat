@@ -128,6 +128,71 @@ const visibleRows=window.IntersectionObserver&&new IntersectionObserver(entries=
   if(item){portraits.delete(target);skinView(target,item.p,item.mode,true)}
  }
 },{rootMargin:'100px'});
+const pulse=$('#pulse'), personal=$('#personal');
+const metricLabels={kills:'Kills',deaths:'Deaths',money:'Uang',shards:'Shards',seconds:'Playtime',votes:'Vote',joined:'Pemain baru'};
+const local=n=>n.toLocaleString('id-ID',{maximumFractionDigits:3});
+const dateWIB=n=>new Date(n).toLocaleString('id-ID',{timeZone:'Asia/Jakarta',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+' WIB';
+function quantity(k,n){
+ if(n==null)return '—';
+ if(k==='money')return money(n);
+ if(k==='seconds')return (n>=3600?Math.floor(n/3600)+'j ':'')+(n>=60?Math.floor(n/60)%60+'m ':'')+(n%60||!n?n%60+'d':'');
+ if(k==='overall'||k==='teams')return local(n)+' poin';
+ if(k==='kd')return local(n)+' K/D';
+ return local(n)+' '+(metricLabels[k]||'');
+}
+function personalCard(mine,key,user){
+ personal.hidden=!user;
+ if(!user)return;
+ if(!mine){
+  personal.innerHTML='<b>'+esc(user.nick)+'</b><p>'+(key==='teams'?'Team belum masuk peringkat.':'Belum ada peringkat untuk kategori ini.')+'</p>';
+  return;
+ }
+ const k=keyFor(key), {score,position,target}=mine;
+ let goal='Kamu di posisi pertama!';
+ if(target){
+  const delta=target.score-score;
+  const exact=k==='money'?'$'+local(delta):quantity(k,delta);
+  const show=(delta<.001&&['kd','overall','teams'].includes(k))?'kurang dari 0,001':exact;
+  goal='Tambah '+show+' untuk menyamai '+esc(target.name)+' (#'+target.position+').';
+  if(k==='kd')goal='Target K/D '+local(target.score)+' untuk menyamai '+esc(target.name)+'.';
+  if(k==='teams'||k==='overall')goal='Selisih '+show+' dari '+esc(target.name)+' (#'+target.position+').';
+ }
+ personal.innerHTML=`<div class="race-top"><strong>#${position}</strong><div><small>${key==='teams'?'Team kamu':'Peringkat kamu'}</small>
+ <b>${esc(mine.name)}</b></div><b>${quantity(k,score)}</b></div>
+ <div class="race-track"><i style="width:${target?Math.max(0,Math.min(100,100*score/Math.max(target.score,.00001))):100}%"></i></div>
+ <p>${goal}</p>${mine.updated?'<small>Sinkron akun · '+dateWIB(mine.updated)+'</small>':''}`;
+}
+let pulseTab='gainers',lastWeek=false;
+function renderPulse(info){
+ pulse.hidden=!info;
+ if(!info)return;
+ const {report,periods}=info;
+ const day=key=>new Date(key.slice(1)+'T00:00:00+07:00').toLocaleDateString('id-ID',{day:'numeric',month:'long',timeZone:'Asia/Jakarta'});
+ const weekly=pulseTab==='champions',daily=pulseTab==='report';
+ const columns=daily?['kills','deaths','money','joined'].map(key=>({key,value:report[key]})):info[weekly&&lastWeek?'previous':pulseTab];
+ const caption=weekly?'Pencapaian per kategori · pekan mulai '+day(lastWeek?periods.lastWeek:periods.week):
+ daily?'Aktivitas '+day(periods.day)+' · uang beredar dari seluruh saldo tersinkron':'Kenaikan saldo bersih · '+day(periods.day);
+ pulse.innerHTML=`<div class="pulse-tabs">${[['gainers','Top Gainer'],['champions','Champions'],['report','Laporan']].map(([k,t])=>
+ `<button data-tab="${k}" aria-pressed="${pulseTab===k}">${t}</button>`).join('')}</div>
+ <div class="pulse-caption"><span>${caption}</span>${weekly?'<button id="week-toggle">'+(lastWeek?'Pekan ini':'Pekan lalu')+' ↔</button>':''}</div>
+ <div class="pulse-grid ${pulseTab}">${columns.map(({key,names,value})=>{
+  const noData=daily?(value==null||(!report.active&&key!=='money')):!names.length;
+  return `<div class="pulse-item"><span>${art(key==='seconds'?'time':key==='joined'?'team':key)}${daily&&key==='money'?'Uang beredar':metricLabels[key]}</span>
+  <strong>${noData?'—':(daily||!['money','shards'].includes(key)?'':'+')+(key==='money'||key==='seconds'?quantity(key,value):local(value))}</strong>
+  ${daily?'':noData?'<small>Belum ada kenaikan</small>':'<b>'+esc(names[0])+'</b>'+(names.length>1?'<details><summary>+'+(names.length-1)+' seri</summary>'+names.slice(1).map(esc).join(', ')+'</details>':'')}</div>`
+ }).join('')}</div>
+ <small>${daily?'Pemain baru dihitung dari First Join yang tersinkron. ':''}Data sejak pencatatan aktif · WIB</small>`;
+ pulse.onclick=e=>{
+  const btn=e.target.closest('button');
+  if(!btn)return;
+  if(btn.dataset.tab)pulseTab=btn.dataset.tab;
+  else lastWeek=!lastWeek;
+  renderPulse(info);
+  pulse.querySelector(btn.dataset.tab?'[data-tab="'+pulseTab+'"]':'#week-toggle')?.focus({preventScroll:true});
+ };
+}
+$('#refresh-stats').onclick=()=>renderBoard();
+
 async function renderBoard(){
  const token=++revision;
  clearTimeout(searchTimer);
@@ -150,11 +215,20 @@ async function renderBoard(){
  visibleRows?.disconnect();rows.replaceChildren();
  notice.hidden=false;
  notice.textContent='Memuat statistik…';
- const params={by:keyFor(key)};
+ const user=accountSession.read();
+ const params={by:keyFor(key),summary:1};
+ if(user)params.me=MawiStats.ownName(user);
+ personal.hidden=true;
+ $('#sync-time').textContent='';
+ $('#refresh-stats').disabled=true;
  if(isVote&&period.value)params.month=period.value;
  try{
   const [data]=await Promise.all([request(params),ready]);
   if(token!==revision)return;
+  $('#refresh-stats').disabled=false;
+  $('#sync-time').textContent=data.summary?.updated?'Sinkron terbaru · '+dateWIB(data.summary.updated):'';
+  personalCard(data.mine,key,user);
+  renderPulse(data.summary);
   baseline.hidden=true;
   $('#voteCaption').hidden=true;
   if(key==='teams'){
@@ -192,6 +266,7 @@ async function renderBoard(){
  }catch(e){
   if(token!==revision)return;
   notice.hidden=false;
+  $('#refresh-stats').disabled=false;pulse.hidden=true;
   notice.innerHTML='Statistik server belum tersedia. <button>Coba lagi</button>';
   notice.querySelector('button').onclick=renderBoard;
  }
@@ -313,8 +388,8 @@ function sync(){
  MawiStats.avatar(my);
 }
 my.onclick=()=>MawiStats.own(my);
-accountSession.watch(()=>{MawiStats.hide();sync()});
-window.addEventListener('mawi-logout',sync);
+accountSession.watch(()=>{MawiStats.hide();sync();renderBoard()});
+window.addEventListener('mawi-logout',()=>{sync();personal.hidden=true;personal.replaceChildren()});
 $('#cart').innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M1 2h4l1 3h17l-3 11H7L4 5H1zm9 16a2 2 0 1 0 0 4 2 2 0 1 0 0-4m8 0a2 2 0 1 0 0 4 2 2 0 1 0 0-4"/></svg>';
 sync();
 renderBoard();

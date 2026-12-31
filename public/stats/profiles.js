@@ -70,7 +70,7 @@ const art=key=>pixel(key==='overall'?['overall','Overall','','#ffe365','#da8c25'
 const host=document.createElement('mawi-profile');
 document.body.append(host);
 const root=host.attachShadow({mode:'open'});
-root.innerHTML=`<link rel="stylesheet" href="stats/profile.css">
+root.innerHTML=`<link rel="stylesheet" href="stats/profile.css?v=activity2">
 <dialog id="profile" aria-label="Profil pemain">
  <div class="profile-tools">
   <form id="player-search" role="search" autocomplete="off">
@@ -239,7 +239,42 @@ function compare(first,second,opener){
  $('.example').textContent=second?'Hijau menandai nilai unggul. Untuk deaths, lebih sedikit lebih baik.':'';
  if(picking)input.focus();else $('.switch').focus({preventScroll:true});
 }
+function identityStats(p){
+ // Use the strongest ranked category where the player has a positive result.
+ const styles=[['kills','Fighter','Kills'],['shards','Collector','Shards'],['money','Merchant','Uang'],['seconds','Grinder','Playtime'],['votes','Supporter','Vote']]
+  .filter(([k])=>p[k]>0&&p.places[k]>0).sort(([a],[b])=>p.places[a]-p.places[b]);
+ const title=p.kills>=100&&p.kd>=2?'PvP Demon':p.shards>=10000?'Shard Collector':
+  p.money>=1000000?'The Millionaire':p.seconds>=360000?'Veteran':p.votes>=10?'Loyal Voter':p.kills>0?'First Blood':'Newcomer';
+ const [key,style,label]=styles[0]||[null,'Explorer',''];
+ return {title,style,reason:key?'Terkuat di '+label+' · #'+p.places[key]:'Belum ada kategori unggulan'};
+}
+function setupWrapped(p){
+ const section=$('.wrapped');
+ if(!p.month||!p.wrapped){section.hidden=true;return}
+ function paint(prev){
+  const when=new Date(p.month+'-01T00:00:00Z');
+  if(prev)when.setUTCMonth(when.getUTCMonth()-1);
+  const month=when.toLocaleDateString('id-ID',{month:'long',year:'numeric',timeZone:'Asia/Jakarta'});
+  const w=prev?p.wrapped.previous:p.wrapped.current;
+  const diff=(v,cash=false)=>v==null?'—':(v<0?'−':v>0?'+':'')+(cash?money(Math.abs(v)):Math.abs(v).toLocaleString('id-ID'));
+  const data=w?[
+    ['kills','Kills',w.kills],['deaths','Deaths',w.deaths],
+    ['time','Playtime',w.seconds==null?'—':Math.floor(w.seconds/3600)+'j '+Math.floor(w.seconds/60)%60+'m'],
+    ['votes','Vote',w.votes],['money','Δ Uang',diff(w.money,true)],['shards','Δ Shards',diff(w.shards)]
+  ]:[];
+  section.querySelector('summary b').textContent=month;
+  section.querySelector('div').innerHTML=(w?'<ul>'+data.map(([k,label,value])=>'<li>'+art(k)+label+'<b>'+esc(value??'—')+'</b></li>').join('')+'</ul><p>Δ menunjukkan perubahan saldo bersih sejak awal pencatatan bulan ini.</p>':'<p>Belum ada rekaman untuk bulan ini.</p>')+
+   '<button type="button">'+(prev?'Bulan ini →':'← Bulan lalu')+'</button>';
+  section.querySelector('button').onclick=()=>{paint(!prev);section.querySelector('button').focus({preventScroll:true})};
+ }
+ paint(false);
+}
+
 function render(p){
+ const {title,style,reason}=identityStats(p);
+ const joined=p.firstJoin?new Date(p.firstJoin).toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Jakarta'}):'Belum tersinkron';
+ const theme=['casio','crocs','nike','dior','rolex','gucci','mawi','custom'].indexOf(p.rank.toLowerCase());
+
  const stats=fields.map(row=>{
   const [key,label,tone]=row;
   let val=p[key]==null?'—':p[key].toLocaleString('id-ID');
@@ -253,15 +288,22 @@ function render(p){
   if(key==='team'&&!p.team)val='Belum ada';
   return '<div class="stat" style="--tone:'+tone+'"><dt>'+pixel(row)+label+'</dt><dd>'+esc(val)+'</dd></div>';
  }).join('');
- main.innerHTML=`<section class="design v3"><article class="card" style="--rank:${p.rc}"><div class="stage"><span class="banner-rank" aria-hidden="true">${esc(p.rank)}</span>
+ main.innerHTML=`<section class="design v3"><article class="card" style="--rank:${p.rc};--angle:${108+theme*8}deg;--grid:${18+theme*2}px"><div class="stage"><span class="banner-rank" aria-hidden="true">${esc(p.rank)}</span>
  <canvas tabindex="0" role="button" title="Ketuk untuk selebrasi · Geser untuk memutar" aria-label="Skin ${esc(p.name)}. Ketuk atau tekan Enter untuk selebrasi." class="skin"></canvas>
  <button class="turn" aria-label="Putar skin">${icon('spin')}</button></div>
- <div class="identity"><h3>${esc(p.name)}</h3><div class="meta"><span class="rank">${icon('rank')}${esc(p.rank)}</span></div></div>
+ <div class="identity"><h3>${esc(p.name)}</h3><div class="meta"><span class="rank">${icon('rank')}${esc(p.rank)}</span><strong class="honor">${title}</strong></div>
+ <div class="personality"><b>${style}</b> · ${reason}</div></div>
  <div class="profile-actions"><button class="versus">Bandingkan</button><button class="card-btn">Player Card</button></div>
  <div class="card-export"></div>
  <div class="breakdown"><div><b>Overall ${place(p,'overall')} ${movement(p,'overall')}</b><strong>${points(p.points)} / 100</strong></div><ul>
  ${categories.slice(1,6).map(([k,label])=>'<li>'+art(k)+(k==='votes'?'Total vote':label)+'<b>'+place(p,k)+'</b></li>').join('')}</ul></div>
- <dl class="stats">${stats}</dl>${badges(p)}</article></section>`;
+ <dl class="stats">${stats}
+ <div class="stat"><dt>${art('time')}First Join</dt><dd>${joined}</dd></div>
+ <div class="stat"><dt>${art('kills')}Kill Streak</dt><dd>${p.streak??'—'}</dd></div>
+ <div class="stat"><dt>${art('overall')}Rekor Streak</dt><dd>${p.bestStreak??'—'}</dd></div></dl>
+ <details class="achieve wrapped"><summary>Server Wrapped <b></b></summary><div></div></details>
+ ${badges(p)}</article></section>`;
+ setupWrapped(p);
  const balance=$('.balance');
  if(balance)balance.onclick=()=>{
   const expand=balance.getAttribute('aria-pressed')!=='true';
@@ -367,5 +409,5 @@ async function avatar(button){
   button.replaceChildren(head);skinView(head,p,0,true);
  }catch{/* Keep the account icon usable while the server is offline. */}
 }
-return {show,own,avatar,compare,movement,kdText,hide:()=>modal.close(),modal,accountSession,request,esc,art,categories,icon,place,keyFor,points,money};
+return {show,own,ownName,avatar,compare,movement,kdText,hide:()=>modal.close(),modal,accountSession,request,esc,art,categories,icon,place,keyFor,points,money};
 })();

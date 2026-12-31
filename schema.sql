@@ -16,3 +16,13 @@ CREATE TABLE IF NOT EXISTS rank_start (
  day TEXT NOT NULL, part INTEGER NOT NULL, recorded INTEGER NOT NULL,
  positions TEXT NOT NULL, PRIMARY KEY(day,part)
 );
+
+-- Cumulative stats immediately before the first sync of a WIB period.
+CREATE TABLE IF NOT EXISTS activity_start (
+ period TEXT NOT NULL, id TEXT NOT NULL, recorded INTEGER NOT NULL,
+ kills INTEGER, deaths INTEGER, seconds INTEGER, votes INTEGER, money REAL, shards REAL,
+ PRIMARY KEY(period,id)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS player_career (
+ id TEXT PRIMARY KEY, first_join INTEGER, streak INTEGER, best INTEGER
+);

@@ -1,4 +1,4 @@
-# MawiStat 0.3.4 untuk MawiSMP
+# MawiStat 0.3.5 untuk MawiSMP
 
 ## Cloudflare Workers untuk toko yang sudah online
 
@@ -17,7 +17,7 @@ Paket ini menyatukan toko, profil, dan leaderboard di Cloudflare Pages. Plugin m
 ## 1. Siapkan website dan database
 
 1. Ekstrak ZIP di komputer. Gunakan isi folder `mawi-stat` sebagai root proyek. `public/` berisi website yang sudah siap, `functions/api/stats.js` menangani API. Folder `plugin/` berisi source Java.
-2. Di Cloudflare, buat **D1 SQL Database** bernama `mawi-stats`. Buka Console database itu. Jalankan kedua perintah dalam `schema.sql`. Kalau tabel players sudah ada, perintah kedua menambah tabel player_extra tanpa menghapus data lama.
+2. Di Cloudflare, buat **D1 SQL Database** bernama `mawi-stats`. Buka Console database itu. Jalankan seluruh perintah dalam `schema.sql`. Tabel lama tetap dipertahankan.
 3. Buat proyek **Pages** dari repo Git yang berisi isi paket ini. Pilih preset None, kosongkan build command, dan set direktori output ke `public`. Jika folder mawi-stat ada di dalam repo, atur root proyek ke folder itu. Upload drag-and-drop file statis di dashboard tidak menjalankan folder functions.
 4. Di Settings proyek, tambahkan binding D1 bernama `DB` yang menunjuk ke `mawi-stats`. Buat secret terenkripsi `SYNC_KEY` dengan nilai acak minimal 32 karakter dari pengelola kata sandi. Deploy ulang. Jangan masukkan secret ke config.js, Git, atau chat.
 5. Buka `https://DOMAIN-PAGES/api/stats?view=smp&by=overall`. Sebelum ada pemain, respons JSON berisi `players: []` itu normal. Jika muncul halaman HTML, cek root dan Functions. HTTP 503 berarti binding DB perlu dicek.
@@ -32,7 +32,9 @@ Jika toko ada di hosting terpisah, salin isi `public/` ke hosting toko. Di `conf
 
 ## 2. Pasang plugin di Pterodactyl
 
-**Jika 0.3.3 sudah aktif**, cukup ubah `interval-seconds` menjadi `60` di bagian `sync` dalam `plugins/MawiStat/config.yml`. Simpan lalu restart Minecraft saat aman. Versi 0.3.3 sudah mendukung pengaturan ini. Mengganti JAR saja tidak menimpa konfigurasi lama. Perintah `mawistat sync` memulai scan sekali tanpa membaca ulang konfigurasi. Biarkan endpoint, API key dan placeholder yang ada tetap sama.
+**Untuk First Join dan Kill Streak**, tunggu antrean API kosong, matikan server, cadangkan folder plugin dan ganti JAR lama dengan `plugins/MawiStat.jar` versi 0.3.5. Simpan config.yml yang lama. Nyalakan kembali lalu jalankan `mawistat sync` saat pemain online.
+
+**Jika hanya mengatur interval di 0.3.3**, cukup ubah `interval-seconds` menjadi `60` di bagian `sync` dalam `plugins/MawiStat/config.yml`. Simpan lalu restart Minecraft saat aman. Versi 0.3.3 sudah mendukung pengaturan ini. Mengganti JAR saja tidak menimpa konfigurasi lama. Perintah `mawistat sync` memulai scan sekali tanpa membaca ulang konfigurasi. Biarkan endpoint, API key dan placeholder yang ada tetap sama.
 
 
 1. Pastikan PlaceholderAPI dan DonutTeams aktif. Jika upgrading, kosongkan antrean lama dan backup folder plugin. Stop server. Upload **MawiStat.jar** ke folder `plugins/` Minecraft dan gunakan satu versi saja. Start server untuk membuat konfigurasi. Plugin dibangun memakai Paper API 1.20.4. Uji di versi server lu sebelum produksi.

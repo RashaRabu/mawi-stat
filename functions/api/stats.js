@@ -1,3 +1,4 @@
+import {activityOps,activity,pruneActivity} from '../../activity.js'
 import {identity,resolveSkin,platformFor} from '../../skins.js'
 const fields = ['id','name','updated','kills','deaths','seconds','rank','team','money','shards','spawners']
 const monthPattern=/^[0-9]{4}-(0[1-9]|1[0-2])$/
@@ -14,6 +15,8 @@ function valid(p) {
     && (p.skin==null || typeof p.skin==='string' && /^[0-9a-f]{32,64}$/.test(p.skin))
     && (p.votes==null || natural(p.votes))
     && (p.monthlyVotes==null || natural(p.monthlyVotes) && typeof p.voteMonth==='string' && monthPattern.test(p.voteMonth))
+    && (p.firstJoin==null || natural(p.firstJoin) && p.firstJoin>0 && p.firstJoin<=p.updated)
+    && (p.streak==null && p.bestStreak==null || natural(p.streak) && natural(p.bestStreak) && p.bestStreak>=p.streak)
     && (p.shards==null || p.shards>=0) && (p.spawners==null || natural(p.spawners))
 }
 async function sync(request,env) {
@@ -38,7 +41,7 @@ async function sync(request,env) {
     extra.bind(p.id,p.updated,p.platform??null,p.skin??null,p.votes??null,
       JSON.stringify(p.monthlyVotes==null?{}:{[p.voteMonth]:p.monthlyVotes}))
   ])
-  await env.DB.batch(ops)
+  await env.DB.batch([...activityOps(env.DB,data),...ops])
   return new Response(null,{status:204})
 }
 function order(rows,key) {
@@ -90,7 +93,7 @@ async function trackDay(db,rows,day,write) {
       ops.push(insert.bind(day,ops.length,started,JSON.stringify(chunk)))
     }
     ops.push(db.prepare('DELETE FROM rank_start WHERE day < ?').bind(day))
-    await db.batch(ops)
+    await db.batch([...ops,...pruneActivity(db)])
     parts=await load()
   }
   if(!parts.length) return null
@@ -106,12 +109,16 @@ async function trackDay(db,rows,day,write) {
 // Store indices so all boards share a single copy of every profile.
 async function snapshot(origin,env,warmOnly=false) {
   const day=wibDay()
-  const key=new Request(origin+'/api/stats?ranked=v5-'+day)
+  const key=new Request(origin+'/api/stats?ranked=v6-'+day)
   const cache=caches.default
   const hit=await cache.match(key)
   if(hit && (!warmOnly || hit.headers.has('X-Baseline'))) return warmOnly ? null : hit.json()
   const rows=(await env.DB.prepare('SELECT p.*, e.platform, e.skin, e.votes, e.months FROM players p LEFT JOIN player_extra e ON p.id=e.id').all()).results
   const data=rank(rows)
+  try { data.insights=await activity(env.DB,rows) }
+  catch(error) {
+    if(!/no such table: (activity_start|player_career)/i.test(error.message))console.warn('Activity unavailable')
+  }
   try {
     data.since=await trackDay(env.DB,rows,day,warmOnly)
   } catch(error) {
@@ -124,12 +131,25 @@ async function snapshot(origin,env,warmOnly=false) {
 }
 // Keep the original API's overall formula intact. The shop uses five equal categories.
 const smpKeys=['kills','money','shards','seconds','votes']
-function shopView({rows,boards,since},q,origin) {
+// Find the next strictly higher score before search filtering or pagination.
+function race(list,index,value,position){
+  if(index<0)return null
+  const p=list[index],score=value(p)
+  let i=index-1
+  while(i>=0&&value(list[i])===score)i--
+  return {name:p.name,position:position(p),score,updated:p.updated,
+    target:i<0?null:{name:list[i].name,score:value(list[i]),position:position(list[i])}}
+}
+function shopView({rows,boards,since,insights},q,origin) {
   const error=(status,message)=>Response.json({error:message},{status})
   const by=q.get('by')||'overall'
   const month=q.get('month')
   if(month && (!monthPattern.test(month)||by!=='votes'))return error(400,'Bulan tidak valid')
+  const me=(q.get('me')||'').trim().toLowerCase()
+  const own=me?rows.filter(p=>p.name.toLowerCase()===me):[]
+  const summary=q.get('summary')==='1'?insights:undefined
   const publicRow=p=>({
+    firstJoin:p.firstJoin,streak:p.streak,bestStreak:p.bestStreak,wrapped:p.wrapped,month:insights?.periods.month.slice(1,8),
     name:p.name,rank:p.rank,team:p.team,platform:platformFor(p),skin:p.skin,updated:p.updated,
     skinLookup:!p.skin && !!identity(p),
     money:p.money,shards:p.shards,kills:p.kills,deaths:p.deaths,seconds:p.seconds,
@@ -181,8 +201,9 @@ function shopView({rows,boards,since},q,origin) {
     }
     const list=[...teams.values()].sort((a,b)=>b.score-a.score||b.kills-a.kills||a.name.localeCompare(b.name))
     list.forEach((t,i)=>t.position=i+1)
+    const mine=own.length===1?race(list,list.findIndex(t=>t.members.includes(own[0])),t=>t.points,t=>t.position):null
     const result=filter?list.filter(t=>matches(t.name)||t.members.some(p=>matches(p.name))):list
-    return Response.json({by,page,total:result.length,teams:result.slice(offset,offset+limit).map(t=>({
+    return Response.json({by,page,summary,mine,total:result.length,teams:result.slice(offset,offset+limit).map(t=>({
       position:t.position,
       representative:t.position<=3?publicRow(t.members[0]):undefined,
       name:t.name,kills:t.kills,points:20*t.score/Math.max(1,rows.length-1),
@@ -196,6 +217,7 @@ function shopView({rows,boards,since},q,origin) {
   const months=by==='votes'?[...new Set(rows.flatMap(p=>Object.keys(p.months)))].sort().reverse().slice(0,3):undefined
   const positions=month?new Map(list.map((p,i)=>[p,i+1])):null
   const position=p=>(month?positions.get(p):p.places[metric])??null
+  const mine=own.length===1?race(list,list.indexOf(own[0]),p=>month?p.months[month]:by==='overall'?p.points:p[metric],position):null
   if(filter){
     list=list.filter(p=>matches(p.name))
     // Missing placeholders do not earn a place, but the profile still exists.
@@ -205,7 +227,7 @@ function shopView({rows,boards,since},q,origin) {
       list=list.concat(missing)
     }
   }
-  return Response.json({by,page,months,total:list.length,players:list.slice(offset,offset+limit).map(p=>({
+  return Response.json({by,page,months,summary,mine,total:list.length,players:list.slice(offset,offset+limit).map(p=>({
     ...publicRow(p),position:position(p)
   }))})
 }

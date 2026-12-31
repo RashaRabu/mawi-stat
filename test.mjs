@@ -190,3 +190,5 @@ globalThis.fetch=async()=>{throw Error('timeout')}
 assert.deepEqual(await load(bed),{skin:null,issue:'fetch-failed'})
 globalThis.fetch=originalFetch
 console.log('Skin OK: server priority, offline UUIDs, Floodgate, Mojang, validation, cache and failures')
+
+await import('./tests/activity.mjs')

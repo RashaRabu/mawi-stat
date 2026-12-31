@@ -1,6 +1,6 @@
 # MawiStat
 
-**Versi 0.3.4** — [Panduan pemasangan toko, profil dan leaderboard MawiSMP](PASANG.md). Website ada di `public/`. Gunakan `/api/stats?view=smp&by=overall` untuk skor lima kategori dan `/api/stats?view=smp&search=nama` untuk pencarian. Jalankan schema.sql terbaru sebelum memasang API, termasuk saat upgrade. Penjelasan di bawah tentang skor 0–10000 hanya berlaku untuk API lama tanpa view.
+**Versi 0.3.5** — [Panduan pemasangan toko, profil dan leaderboard MawiSMP](PASANG.md). Website ada di `public/`. Gunakan `/api/stats?view=smp&by=overall` untuk skor lima kategori dan `/api/stats?view=smp&search=nama` untuk pencarian. Jalankan schema.sql terbaru sebelum memasang API, termasuk saat upgrade. Penjelasan di bawah tentang skor 0–10000 hanya berlaku untuk API lama tanpa view.
 
 [![Build MawiStat](https://github.com/RashaRabu/mawi-stat/actions/workflows/build.yml/badge.svg)](https://github.com/RashaRabu/mawi-stat/actions/workflows/build.yml)
 
@@ -8,7 +8,16 @@ Plugin statistik **MawiSMP** untuk menyimpan data pemain ke MySQL dan menyediaka
 
 **[Unduh MawiStat.jar](https://github.com/RashaRabu/mawi-stat/raw/refs/heads/main/MawiStat.jar)** · [Source plugin](plugin/) · [Contoh konfigurasi](plugin/config.yml) · [API ranking](functions/api/stats.js)
 
-> **Versi uji 0.3.4** dikompilasi dengan Paper API 1.20.4. Kompatibilitas dengan Leaf 26.2 dan MySQL panel masih perlu diuji di server.
+> **Versi uji 0.3.5** dikompilasi dengan Paper API 1.20.4. Kompatibilitas dengan Leaf 26.2 dan MySQL panel masih perlu diuji di server.
+
+## Aktivitas dan riwayat
+
+Worker membuat tabel baru pada sinkronisasi resmi berikutnya. Jika memakai Pages, jalankan kembali seluruh `schema.sql` tanpa menghapus tabel. Data kalender disimpan di D1. Plugin lama tetap bisa mengirim statistik dasar.
+
+- Pasang JAR 0.3.5 untuk First Join, streak aktif dan rekor streak. Pertahankan config.yml dan folder data. First Join berasal dari data pemain Paper. Streak mulai dihitung saat versi ini dipasang, tersimpan di data pemain, bertambah ketika membunuh pemain lain dan kembali nol setiap mati. Keluar dari server tidak memutus streak. Scan tambahan masuk antrean sekitar lima detik setelah join.
+- Hari berganti pukul 00.00 WIB, pekan mulai Senin. Statistik mengikuti saat sinkronisasi diterima. Selisih antar-scan yang melewati batas periode masuk ke periode baru. Kenaikan uang dan shards adalah saldo bersih. Nilai pertama yang terukur menjadi acuan jika belum ada saldo sebelumnya.
+- Periode awal hanya mencakup data yang tersedia. Worker menyimpan acuan hari ini, pekan ini dan sebelumnya, bulan ini dan sebelumnya. Hitungan baru bergantung pada data First Join yang terkirim. Periksa biaya baca D1 dan penggunaan CPU saat jumlah pemain meningkat.
+- Tambahkan `summary=1` ke permintaan daftar SMP untuk laporan dan juara. `me=NamaPlayer` menampilkan posisi, nilai dan target untuk data publik, termasuk di luar halaman pertama. Uji lokal dengan `node test.mjs`.
 
 ## Cek TPS di Leaf
 

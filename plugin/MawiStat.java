@@ -6,6 +6,9 @@ import org.bukkit.command.*;
 import org.bukkit.entity.Player;
 import org.bukkit.event.*;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
 
 
@@ -19,10 +22,13 @@ public final class MawiStat extends JavaPlugin implements Listener, ScanPlan.Rea
     private ScanPlan scan;
     private boolean paused;
     private Player reading;
+    private NamespacedKey streakKey,bestKey;
     private Outbox mysql,web;
 
     public void onEnable() {
         saveDefaultConfig();
+        streakKey=new NamespacedKey(this,"streak");
+        bestKey=new NamespacedKey(this,"best_streak");
         var cfg=getConfig();
         for(String key:List.of("rank","team","money","shards","spawners","votes","monthlyVotes")) {
             String token=cfg.getString(key,"");
@@ -117,12 +123,39 @@ public final class MawiStat extends JavaPlugin implements Listener, ScanPlan.Rea
             var skin=p.getPlayerProfile().getTextures().getSkin();
             if(skin!=null) row.put("skin",SkinTexture.id(skin.toExternalForm()));
         } catch(RuntimeException ignored) { }
-        row.put("updated",System.currentTimeMillis());
+        long now=System.currentTimeMillis(), first=p.getFirstPlayed();
+        row.put("updated",now);
+        if(first>0 && first<=now) row.put("firstJoin",first);
+        var data=p.getPersistentDataContainer();
+        row.put("streak",data.getOrDefault(streakKey,PersistentDataType.INTEGER,0));
+        row.put("bestStreak",data.getOrDefault(bestKey,PersistentDataType.INTEGER,0));
         row.put("kills",p.getStatistic(Statistic.PLAYER_KILLS));
         row.put("deaths",p.getStatistic(Statistic.DEATHS));
         row.put("seconds",Integer.toUnsignedLong(p.getStatistic(Statistic.PLAY_ONE_MINUTE))/20);
 
         return row;
+    }
+    // Persistent per player across logout and server restarts. Every death
+    // breaks a streak. Only a different player can earn a PvP kill.
+    @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
+    public void death(PlayerDeathEvent event) {
+        Player victim=event.getEntity(), killer=victim.getKiller();
+        victim.getPersistentDataContainer().set(streakKey,PersistentDataType.INTEGER,0);
+        if(killer==null || killer.getUniqueId().equals(victim.getUniqueId())) return;
+        var data=killer.getPersistentDataContainer();
+        int current=data.getOrDefault(streakKey,PersistentDataType.INTEGER,0)+1;
+        data.set(streakKey,PersistentDataType.INTEGER,current);
+        if(current>data.getOrDefault(bestKey,PersistentDataType.INTEGER,0))
+            data.set(bestKey,PersistentDataType.INTEGER,current);
+    }
+    @EventHandler(priority=EventPriority.MONITOR)
+    public void join(PlayerJoinEvent event) {
+        UUID id=event.getPlayer().getUniqueId();
+        // Allow economy providers time to load the account, then reuse the tick budget.
+        getServer().getScheduler().runTaskLater(this,()->{
+            if(!paused && (web!=null || mysql!=null) && getServer().getPlayer(id)!=null)
+                scan.add(id,false);
+        },100L);
     }
     @EventHandler(priority=EventPriority.LOWEST)
     public void quit(PlayerQuitEvent event) {

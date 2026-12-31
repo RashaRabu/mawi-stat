@@ -357,3 +357,40 @@ footer div button,footer div a{color:inherit}
  .pending-stat span:first-child{grid-row:1/3}
  .pending-stat .arrow{grid-column:4;grid-row:1/3}
 }
+
+/* Server activity follows the selected category's accent. */
+.freshness,.pulse-caption,.race-top,.pulse-item span{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.freshness,.pulse-caption,#pulse small,#personal small{font-size:12px;color:#bdc6d1}
+.freshness{margin:12px 0 20px}
+.freshness button,.pulse-caption button{color:var(--lime);white-space:nowrap;font-weight:700;min-height:32px}
+#pulse,#personal{border:1px solid #ffffff15;background:#20242b;padding:16px;border-radius:14px}
+.pulse-tabs{display:flex;gap:5px;padding:4px;border-radius:10px;background:#15181e}
+.pulse-tabs button{flex:1;padding:10px 2px;font-size:14px;color:#c4c9d3;border-radius:7px;font-weight:700}
+.pulse-tabs [aria-pressed=true]{background:color-mix(in srgb,var(--field) 30%,#242933);color:var(--lime)}
+.pulse-caption{margin:13px 1px}
+.pulse-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:10px}
+.pulse-item{border-radius:9px;padding:15px;overflow-wrap:anywhere;background:linear-gradient(120deg,#323945,#272d36)}
+.pulse-item span{color:#e2e6ed;font-size:13px;justify-content:start;gap:7px}
+.pulse-item svg{width:19px}
+.pulse-item strong{display:block;font-weight:800;letter-spacing:-.6px;color:var(--lime);font-size:clamp(19px,3vw,26px);margin-top:6px}
+.pulse-item b,.pulse-item details{font-size:13px}
+.pulse-item summary{cursor:pointer;color:var(--lime)}
+#personal{margin:20px 0;background:linear-gradient(105deg,color-mix(in srgb,var(--field) 22%,#20242b),#20242b)}
+.race-top strong{font-size:26px;font-weight:800;color:var(--lime)}
+.race-top div{display:grid;overflow-wrap:anywhere;margin-right:auto}
+.race-top>b{text-align:right}
+.race-track{height:5px;background:#ffffff20;margin:13px 0;border-radius:8px;overflow:hidden}
+.race-track i{display:block;background:var(--lime);height:100%}
+#personal p{font-size:13px;margin-bottom:4px;overflow-wrap:anywhere}
+@media(min-width:760px){
+ .pulse-grid.champions{grid-template-columns:repeat(5,minmax(0,1fr))}
+ .pulse-grid.report{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(max-width:520px){
+ #pulse,#personal{padding:11px}
+ .pulse-item{padding:11px}
+ .pulse-tabs button,.pulse-item span{font-size:12px}
+ .freshness,.pulse-caption,#pulse small{font-size:11px}
+ .race-top{font-size:13px}
+ .scene canvas,.badge canvas{filter:none}
+}

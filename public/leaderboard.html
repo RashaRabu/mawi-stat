@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#191919">
 <title>Leaderboard • MawiSMP</title>
 <link rel="icon" href="assets/frog.jpg">
-<link rel="stylesheet" href="stats/board.css?v=activity1">
+<link rel="stylesheet" href="stats/board.css?v=activity2">
 <link rel="stylesheet" href="navbar.css">
 </head>
 <body>
@@ -22,6 +22,8 @@
  </details>
  <p id="notice" role="status">Memuat statistik…</p>
  <div id="podium"></div></section>
+ <div class="freshness"><span id="sync-time"></span><button id="refresh-stats">↻ Perbarui</button></div>
+ <section id="pulse" aria-label="Sorotan server" hidden></section>
  <section id="standings" hidden aria-labelledby="playersTitle">
  <div class="listbar">
   <div><h2 id="playersTitle">Top 25 pemain</h2><p id="voteCaption" hidden></p></div>
@@ -37,6 +39,7 @@
   <button id="next" aria-label="Halaman berikutnya">›</button>
  </nav>
  <div class="empty" hidden><span id="missing">Pemain tidak ditemukan di kategori ini.</span> <button id="clear">Hapus pencarian</button></div>
+ <aside id="personal" aria-label="Peringkat saya" hidden></aside>
  <span class="sr" id="matches" aria-live="polite"></span>
  </section>
 </div>
@@ -47,8 +50,8 @@
 <script src="config.js"></script>
 <script src="stats/skins.js?v=activity1"></script>
 <script src="stats/card.js"></script>
-<script src="stats/profiles.js?v=activity1"></script>
-<script src="stats/board.js?v=activity1"></script>
+<script src="stats/profiles.js?v=activity2"></script>
+<script src="stats/board.js?v=activity2"></script>
 <script src="stats/click.js"></script>
 </body>
 </html>
