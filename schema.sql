@@ -3,6 +3,7 @@ CREATE TABLE IF NOT EXISTS players (
  kills INTEGER NOT NULL, deaths INTEGER NOT NULL, seconds INTEGER NOT NULL,
  rank TEXT, team TEXT, money REAL, shards REAL, spawners INTEGER
 );
+CREATE INDEX IF NOT EXISTS players_name_lookup ON players(name COLLATE NOCASE);
 
 -- Extra fields are separate so an existing players table can be upgraded in place.
 CREATE TABLE IF NOT EXISTS player_extra (

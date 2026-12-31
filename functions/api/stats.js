@@ -226,6 +226,18 @@ async function handle({request,env,waitUntil}) {
   if(request.method!=='GET') return new Response(null,{status:405})
   const url=new URL(request.url)
   const q=url.searchParams
+  // Purchases use the last synced row even while leaderboard snapshots are cached.
+  if(q.get('view')==='rank'){
+    const name=q.get('player')?.trim()
+    if(!name || name.length>64)return new Response(null,{status:400})
+    const {results}=await env.DB.prepare(
+      'SELECT p.id,p.name,p.rank,p.updated,e.platform FROM players p LEFT JOIN player_extra e ON p.id=e.id WHERE p.name=? COLLATE NOCASE LIMIT 2'
+    ).bind(name).all()
+    if(results.length!==1)return new Response(null,{status:results.length?409:404})
+    const p=results[0]
+    return Response.json({name:p.name,rank:p.rank,updated:p.updated,platform:platformFor(p)},
+      {headers:{'Cache-Control':'no-store'}})
+  }
   const key=q.get('by')||'overall'
   if(!(key==='teams' && q.get('view')==='smp') && ![...stats,'overall'].includes(key)) return new Response(null,{status:400})
   const data=await snapshot(url.origin,env)
