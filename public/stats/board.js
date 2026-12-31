@@ -39,34 +39,7 @@ function renderPodium(key,teams){
   scene.onclick=skinView(scene.querySelector('canvas'),leaders[i],2,'podium');
  });
 }
-// One page transition per navigation. Redrawing a tab or dialog stays local.
-const loader = document.getElementById('loader');
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-let loadingFrame;
-function runPageLoader(onReady){
-  cancelAnimationFrame(loadingFrame);
-  loader.classList.remove('done');
-  loader.textContent='1';
-  let elapsed=0,previous;
-  function count(time){
-    // Avoid skipping the count when a frame is delayed by the initial skin render.
-    elapsed+=Math.min(50,time-(previous??time));
-    previous=time;
-    const progress = reducedMotion.matches ? 1 : Math.min(1,elapsed/550);
-    loader.textContent=String(1+Math.floor(progress*99));
-    if(progress<1){
-      loadingFrame=requestAnimationFrame(count);
-      return;
-    }
-    loader.classList.add('done');
-    onReady?.();
-  }
-  if(reducedMotion.matches)count(0);
-  else loadingFrame=requestAnimationFrame(count);
-}
-window.addEventListener('pageshow',event=>{
-  if(event.persisted)runPageLoader();
-});
+
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');
 let playing=[],cheerTimers=[];
 function stopEntry(){
@@ -94,7 +67,8 @@ function playEntry(){
  podium.querySelectorAll('.place').forEach((card,i)=>{
    const skin=card.querySelector('canvas'), label=card.querySelector('.desc'), medal=card.querySelector('.num');
     const t=30+i*110;
-    move(card,[{clipPath:'polygon(0 0,-2% 0,-30% 100%,0 100%)'},
+    if(matchMedia('(max-width:720px)').matches)lift(card,t,18,340);
+    else move(card,[{clipPath:'polygon(0 0,-2% 0,-30% 100%,0 100%)'},
       {clipPath:'polygon(0 0,130% 0,100% 100%,0 100%)'}],510,t,'cubic-bezier(.42,0,.16,1)');
     move(skin,[{transform:'translateX(52%)',opacity:0},{transform:'translateX(0)',opacity:1}],490,t+210);
     const scene=card.querySelector('.scene');
@@ -143,7 +117,17 @@ rows.addEventListener('click',async e=>{
  }catch{state.textContent='Coba lagi'}
  finally{btn.disabled=false}
 });
-const ready=new Promise(resolve=>runPageLoader(resolve));
+const ready=new Promise(resolve=>window.mawiTransition(resolve));
+// Skip expensive skin decoding for rows outside the current viewport.
+const portraits=new WeakMap();
+const visibleRows=window.IntersectionObserver&&new IntersectionObserver(entries=>{
+ for(const {target,isIntersecting} of entries){
+  if(!isIntersecting||!target.isConnected)continue;
+  visibleRows.unobserve(target);
+  const item=portraits.get(target);
+  if(item){portraits.delete(target);skinView(target,item.p,item.mode,true)}
+ }
+},{rootMargin:'100px'});
 async function renderBoard(){
  const token=++revision;
  clearTimeout(searchTimer);
@@ -163,13 +147,13 @@ async function renderBoard(){
  period.hidden=!isVote;$('#description').hidden=isVote;
  $('#standings').hidden=true;
  $('#podium').replaceChildren();
- rows.replaceChildren();
+ visibleRows?.disconnect();rows.replaceChildren();
  notice.hidden=false;
  notice.textContent='Memuat statistik…';
  const params={by:keyFor(key)};
  if(isVote&&period.value)params.month=period.value;
  try{
-  const data=await request(params);
+  const [data]=await Promise.all([request(params),ready]);
   if(token!==revision)return;
   baseline.hidden=true;
   $('#voteCaption').hidden=true;
@@ -253,7 +237,13 @@ function drawList(data){
   ${others.map(([k],j)=>'<span class="more '+(j?'last':'')+'">'+(key==='overall'?place(p,k):esc(fmt(p,k)))+'</span>').join('')}
   <span class="value">${esc(fmt(p,key))}</span>${arrow}</button>`).join('');
   }
-  rows.querySelectorAll('canvas').forEach((cv,i)=>skinView(cv,ranking[i],isVote?0:2,true));
+  rows.querySelectorAll('canvas').forEach((cv,i)=>{
+    const mode=isVote?0:2;
+    if(!visibleRows){skinView(cv,ranking[i],mode,true);return}
+    cv.width=mode?28:9;cv.height=mode?19:9;
+    portraits.set(cv,{p:ranking[i],mode});
+    visibleRows.observe(cv);
+  });
 }
 function loadList(page=1,delay=0,open=false){
  const token=++revision;
@@ -265,7 +255,7 @@ function loadList(page=1,delay=0,open=false){
  $('#playersTitle').textContent='Memuat…';
  $('.empty').hidden=true;
  pager.hidden=true;
- rows.replaceChildren();
+ visibleRows?.disconnect();rows.replaceChildren();
  searchTimer=setTimeout(async()=>{
   try{
    const data=await request(params);

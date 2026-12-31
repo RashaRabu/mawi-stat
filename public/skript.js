@@ -782,36 +782,9 @@ window.addEventListener('hashchange',()=>{
  if(location.hash!=='#account'&&new URLSearchParams(location.search).get('from')==='leaderboard')
   history.replaceState(null,'',location.pathname+location.hash);
 });
-// One page transition per navigation. Redrawing a tab or dialog stays local.
-const loader = document.getElementById('loader');
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-let loadingFrame;
-function runPageLoader(onReady){
-  cancelAnimationFrame(loadingFrame);
-  loader.classList.remove('done');
-  loader.textContent='1';
-  let elapsed=0,previous;
-  function count(time){
-    // Avoid skipping the count when a frame is delayed by the initial skin render.
-    elapsed+=Math.min(50,time-(previous??time));
-    previous=time;
-    const progress = reducedMotion.matches ? 1 : Math.min(1,elapsed/550);
-    loader.textContent=String(1+Math.floor(progress*99));
-    if(progress<1){
-      loadingFrame=requestAnimationFrame(count);
-      return;
-    }
-    loader.classList.add('done');
-    onReady?.();
-  }
-  if(reducedMotion.matches)count(0);
-  else loadingFrame=requestAnimationFrame(count);
-}
-window.addEventListener('pageshow',event=>{
-  if(event.persisted)runPageLoader();
-});
 
-function loadPage(){render();runPageLoader(pageReady)}
+
+function loadPage(){render();window.mawiTransition(pageReady)}
 window.addEventListener('hashchange', loadPage);
 footer();
 loadPage();

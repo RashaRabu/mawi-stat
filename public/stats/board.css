@@ -285,7 +285,9 @@ footer div{gap:10px 24px;flex-wrap:wrap;justify-content:center;color:#ccc}
 #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);width:max-content;max-width:92%;background:#fff;color:#202020;font-weight:600;padding:12px 18px;border-radius:6px;box-shadow:0 4px 15px #0006;text-align:center}
 #toast:empty{display:none}
 #loader{position:fixed;inset:0;z-index:99;display:grid;place-items:center;color:#aaff00;background:#171717;font-size:clamp(8rem,19vw,17rem);font-weight:900;letter-spacing:-.08em;transition:none;font-variant-numeric:tabular-nums;user-select:none}
-#loader.done{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .14s .06s,visibility 0s .2s}
+#loader{contain:strict}
+#loader span{display:grid;place-items:center;width:4ch;height:1.5em;contain:strict}
+#loader.done{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .1s,visibility 0s .1s}
 .wrap{padding-bottom:86px}
 footer div{display:flex;align-items:center}
 footer div button,footer div a{color:inherit}

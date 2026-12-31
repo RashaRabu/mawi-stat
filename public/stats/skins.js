@@ -83,6 +83,7 @@ function armModel(img,hash,model){
  return result;
 }
 // Only load texture hashes, never arbitrary URLs.
+const atlases=new Map();
 async function loadAtlas(p,objects,cv,refresh){
  const {skin:hash,model}=await resolveTexture(p)??{};
  if(!cv.isConnected || typeof hash!=='string'||!/^[a-f0-9]{32,64}$/.test(hash))return;
@@ -106,7 +107,11 @@ async function loadAtlas(p,objects,cv,refresh){
   // Head, torso, right arm/leg, left arm/leg and their outer layers.
   const coords=[[0,0,32,0],[16,16,16,32],[40,16,40,32],[0,16,0,32],
    modern?[32,48,48,48]:[40,16],modern?[16,48,0,48]:[0,16]];
+  // Use only immutable face textures across portraits, never the pose.
+  const key=hash+layout;
+  const atlas=atlases.get(key)||[];
   objects.forEach((part,n)=>{
+   if(atlas[n]){Object.assign(part,atlas[n]);return}
    const {faces,w,d,h}=part;
    const [x,y,u,v]=coords[n];
    const regions=[[d,d],[d+w,d],[2*d+w,d],[0,d],[d,0],[d+w,0]];
@@ -132,7 +137,10 @@ async function loadAtlas(p,objects,cv,refresh){
      part.outer.faces.push(overlay);
     }
    });
+   atlas[n]={faces,outer:part.outer};
   });
+  if(atlases.size>=12&&!atlases.has(key))atlases.delete(atlases.keys().next().value);
+  atlases.set(key,atlas);
   cv.dataset.skin='minecraft';
   cv.dataset.model=layout;
   refresh();
@@ -142,7 +150,7 @@ function skinView(cv,p,mode,portrait=false) {
  const pal={F:p.skin,s:p.shade,m:'#a65e46',H:p.hair,h:p.hair2,i:p.eye,A:p.a,a:p.b,B:p.c,W:'#fffdf1',w:'#b7bfcb',k:'#323646',K:'#45495a',d:'#212333',D:'#181a26',...hoodie(p)};
  const full=mode===1||mode===3;
  const size=full?[38,40]:mode===2?[28,19]:[9,9];
- const context=cv.getContext('2d');const scale=portrait?12:full?16:23;cv.width=size[0]*scale;cv.height=size[1]*scale;
+ const context=cv.getContext('2d');const scale=portrait===true&&!full?5:portrait?12:full?16:23;cv.width=size[0]*scale;cv.height=size[1]*scale;
  let yaw=mode===0?0:mode===3?(p.faceRight ? .62:-.48):-.39;
  const pitch=mode===0?0:mode===3?.18:mode===2?.1:.16;
  const box=(x,y,z,w,h,d,front,side,top,rear,tilt=0,turn=0)=>{
