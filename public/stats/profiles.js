@@ -70,7 +70,7 @@ const art=key=>pixel(key==='overall'?['overall','Overall','','#ffe365','#da8c25'
 const host=document.createElement('mawi-profile');
 document.body.append(host);
 const root=host.attachShadow({mode:'open'});
-root.innerHTML=`<link rel="stylesheet" href="stats/profile.css?v=activity2">
+root.innerHTML=`<link rel="stylesheet" href="stats/profile.css?v=activity3">
 <dialog id="profile" aria-label="Profil pemain">
  <div class="profile-tools">
   <form id="player-search" role="search" autocomplete="off">
@@ -248,28 +248,6 @@ function identityStats(p){
  const [key,style,label]=styles[0]||[null,'Explorer',''];
  return {title,style,reason:key?'Terkuat di '+label+' · #'+p.places[key]:'Belum ada kategori unggulan'};
 }
-function setupWrapped(p){
- const section=$('.wrapped');
- if(!p.month||!p.wrapped){section.hidden=true;return}
- function paint(prev){
-  const when=new Date(p.month+'-01T00:00:00Z');
-  if(prev)when.setUTCMonth(when.getUTCMonth()-1);
-  const month=when.toLocaleDateString('id-ID',{month:'long',year:'numeric',timeZone:'Asia/Jakarta'});
-  const w=prev?p.wrapped.previous:p.wrapped.current;
-  const diff=(v,cash=false)=>v==null?'—':(v<0?'−':v>0?'+':'')+(cash?money(Math.abs(v)):Math.abs(v).toLocaleString('id-ID'));
-  const data=w?[
-    ['kills','Kills',w.kills],['deaths','Deaths',w.deaths],
-    ['time','Playtime',w.seconds==null?'—':Math.floor(w.seconds/3600)+'j '+Math.floor(w.seconds/60)%60+'m'],
-    ['votes','Vote',w.votes],['money','Δ Uang',diff(w.money,true)],['shards','Δ Shards',diff(w.shards)]
-  ]:[];
-  section.querySelector('summary b').textContent=month;
-  section.querySelector('div').innerHTML=(w?'<ul>'+data.map(([k,label,value])=>'<li>'+art(k)+label+'<b>'+esc(value??'—')+'</b></li>').join('')+'</ul><p>Δ menunjukkan perubahan saldo bersih sejak awal pencatatan bulan ini.</p>':'<p>Belum ada rekaman untuk bulan ini.</p>')+
-   '<button type="button">'+(prev?'Bulan ini →':'← Bulan lalu')+'</button>';
-  section.querySelector('button').onclick=()=>{paint(!prev);section.querySelector('button').focus({preventScroll:true})};
- }
- paint(false);
-}
-
 function render(p){
  const {title,style,reason}=identityStats(p);
  const joined=p.firstJoin?new Date(p.firstJoin).toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Jakarta'}):'Belum tersinkron';
@@ -301,9 +279,7 @@ function render(p){
  <div class="stat"><dt>${art('time')}First Join</dt><dd>${joined}</dd></div>
  <div class="stat"><dt>${art('kills')}Kill Streak</dt><dd>${p.streak??'—'}</dd></div>
  <div class="stat"><dt>${art('overall')}Rekor Streak</dt><dd>${p.bestStreak??'—'}</dd></div></dl>
- <details class="achieve wrapped"><summary>Server Wrapped <b></b></summary><div></div></details>
  ${badges(p)}</article></section>`;
- setupWrapped(p);
  const balance=$('.balance');
  if(balance)balance.onclick=()=>{
   const expand=balance.getAttribute('aria-pressed')!=='true';

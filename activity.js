@@ -4,9 +4,7 @@ const date=t=>new Date(t).toISOString().slice(0,10)
 export function periods(time=Date.now()){
  const local=time+offset, d=new Date(local)
  const monday=local-((d.getUTCDay()+6)%7)*DAY
- const month=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1)
- return {day:'d'+date(local),week:'w'+date(monday),month:'m'+date(month),
-   lastWeek:'w'+date(monday-7*DAY),lastMonth:'m'+date(month-1).slice(0,7)+'-01'}
+ return {day:'d'+date(local),week:'w'+date(monday),lastWeek:'w'+date(monday-7*DAY)}
 }
 const start=key=>Date.parse(key.slice(1)+'T00:00:00+07:00')
 const counters=['kills','deaths','seconds','votes']
@@ -20,7 +18,7 @@ export function activityOps(db,rows){
  const extract=k=>"json_extract(j.value,'$."+k+"')"
  const source=` FROM json_each(?) j LEFT JOIN players p ON p.id=${extract('id')}
   LEFT JOIN player_extra e ON e.id=p.id WHERE (p.id IS NULL OR ${extract('updated')}>p.updated)`
- const ops=[t.day,t.week,t.month].map(period=>{
+ const ops=[t.day,t.week].map(period=>{
   const opening=keys.map(k=>{
    const old=k==='votes'?'e.votes':'p.'+k
    const fresh=counters.includes(k)?`CASE WHEN ${extract('firstJoin')} >= ${start(period)} THEN 0 END,`:''
@@ -46,7 +44,7 @@ export function activityOps(db,rows){
 }
 export function pruneActivity(db){
  const t=periods()
- return ['day','lastWeek','lastMonth'].map(k=>db.prepare('DELETE FROM activity_start WHERE period>=? AND period<?').bind(t[k][0],t[k]))
+ return ['day','lastWeek'].map(k=>db.prepare('DELETE FROM activity_start WHERE period>=? AND period<?').bind(t[k][0],t[k]))
 }
 function delta(from,to){
  if(!from||!to)return null
@@ -71,7 +69,7 @@ function winners(entries,metrics){
 }
 export async function activity(db,rows){
  const t=periods()
- const history=(await db.prepare('SELECT * FROM activity_start WHERE period IN (?,?,?,?,?)').bind(...Object.values(t)).all()).results
+ const history=(await db.prepare('SELECT * FROM activity_start WHERE period IN (?,?,?)').bind(...Object.values(t)).all()).results
  const records=new Map(history.map(h=>[h.period+h.id,h]))
  const career=new Map((await db.prepare('SELECT * FROM player_career').all()).results.map(p=>[p.id,p]))
  const today=[],week=[],previous=[]
@@ -95,7 +93,6 @@ export async function activity(db,rows){
   }
   week.push([p.name,delta(get('week'),p)])
   previous.push([p.name,delta(get('lastWeek'),get('week')||p)])
-  p.wrapped={current:delta(get('month'),p),previous:delta(get('lastMonth'),get('month')||p)}
  }
  const metrics=['kills','seconds','votes','money','shards']
  return {periods:t,updated,report,gainers:winners(today,['money','shards']),

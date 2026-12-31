@@ -152,11 +152,3 @@ dialog .v3 .stage{height:218px}
 .honor{color:var(--rank);font-size:13px}
 .personality{font-size:12px;color:#cbd4dc;margin:8px 0 0}
 .personality b{color:#fff}
-#profile .wrapped{border:1px solid color-mix(in srgb,var(--rank) 33%,transparent);background:linear-gradient(128deg,color-mix(in srgb,var(--rank) 15%,#1c2129),#20252b)}
-.wrapped ul{display:grid;grid-template-columns:1fr 1fr;gap:9px 12px;padding:0;margin:14px 0}
-.wrapped li{display:grid;grid-template-columns:20px minmax(0,1fr);align-items:center;gap:3px 6px;font-size:12px;color:#c7ced9}
-.wrapped svg{width:18px}
-.wrapped li b{grid-column:2;font-size:15px;color:white;overflow-wrap:anywhere}
-.wrapped button{color:var(--rank);font-weight:700;padding:6px 0}
-.wrapped p{font-size:12px}
-@media(max-width:360px){.wrapped summary b{float:none;display:block;margin:5px 0 0 17px}}

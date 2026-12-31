@@ -109,7 +109,7 @@ async function trackDay(db,rows,day,write) {
 // Store indices so all boards share a single copy of every profile.
 async function snapshot(origin,env,warmOnly=false) {
   const day=wibDay()
-  const key=new Request(origin+'/api/stats?ranked=v6-'+day)
+  const key=new Request(origin+'/api/stats?ranked=v7-'+day)
   const cache=caches.default
   const hit=await cache.match(key)
   if(hit && (!warmOnly || hit.headers.has('X-Baseline'))) return warmOnly ? null : hit.json()
@@ -149,7 +149,7 @@ function shopView({rows,boards,since,insights},q,origin) {
   const own=me?rows.filter(p=>p.name.toLowerCase()===me):[]
   const summary=q.get('summary')==='1'?insights:undefined
   const publicRow=p=>({
-    firstJoin:p.firstJoin,streak:p.streak,bestStreak:p.bestStreak,wrapped:p.wrapped,month:insights?.periods.month.slice(1,8),
+    firstJoin:p.firstJoin,streak:p.streak,bestStreak:p.bestStreak,
     name:p.name,rank:p.rank,team:p.team,platform:platformFor(p),skin:p.skin,updated:p.updated,
     skinLookup:!p.skin && !!identity(p),
     money:p.money,shards:p.shards,kills:p.kills,deaths:p.deaths,seconds:p.seconds,
