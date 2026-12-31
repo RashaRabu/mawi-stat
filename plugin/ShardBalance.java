@@ -11,7 +11,8 @@ final class ShardBalance {
 
     static Double parse(String value,boolean formatted) {
         if(value==null || value.length()>96) return null;
-        String s=value.trim().replace('\u00a0',' ').replace('\u202f',' ');
+        // PAPI console hides legacy color codes around otherwise plain amounts.
+        String s=value.replaceAll("(?i)§[0-9a-fklmnorx]","").trim().replace('\u00a0',' ').replace('\u202f',' ');
         // Older releases only expose the display value. Reject abbreviations and
         // unresolved tokens rather than inserting approximations or false zeros.
         if(formatted) {

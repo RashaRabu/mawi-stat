@@ -2,6 +2,8 @@ package id.mawi;
 public class ShardTest {
     public static void main(String[] args) {
         assert ShardBalance.parse("0",false)==0;
+        assert ShardBalance.parse("10500",true)==10500;
+        assert ShardBalance.parse("§a10,500§r",true)==10500;
         assert ShardBalance.parse("12500",false)==12500;
         assert ShardBalance.parse("12500.25",false)==12500.25;
         assert ShardBalance.parse("1,234",false)==1.234;

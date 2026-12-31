@@ -63,7 +63,10 @@ public final class MawiStat extends JavaPlugin implements Listener, ScanPlan.Rea
         String endpoint=cfg.getString("endpoint","");
         if(!endpoint.isBlank()) {
             try {
-                var sink=new WebSink(endpoint,cfg.getString("api-key",""));
+                var savedSkin=tokens.containsKey("skin")?SavedSkins.connect():null;
+                var sink=new WebSink(endpoint,cfg.getString("api-key",""),savedSkin);
+                if(tokens.containsKey("skin")) getLogger().info("SkinsRestorer: PlaceholderAPI"+
+                    (savedSkin!=null?" + PlayerStorage":""));
                 web=new Outbox(root.resolve("api-queue.json"),sink,playtime,retry,getLogger());
             } catch(IllegalArgumentException e) { getLogger().warning("API nonaktif. Cek endpoint HTTPS dan api-key."); }
         }
