@@ -13,9 +13,18 @@ export function identity(player) {
 async function lookup({source,id}) {
   const url=source==='geyser'?'https://api.geysermc.org/v2/skin/'+id:
     'https://sessionserver.mojang.com/session/minecraft/profile/'+id
-  const response=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(4000)})
-  if(!response.ok || response.status===204) return null
-  const data=await response.json()
+  // Workers do not inherit a browser user agent. Identify our service to providers.
+  const controller=new AbortController()
+  const timer=setTimeout(()=>controller.abort(),4500)
+  let data
+  try {
+    const response=await fetch(url,{
+      redirect:'error',signal:controller.signal,
+      headers:{'Accept':'application/json','User-Agent':'MawiStat/0.3.1 (+https://github.com/RashaRabu/mawi-stat)'}
+    })
+    if(!response.ok || response.status===204) throw new Error('provider-'+response.status)
+    data=await response.json()
+  } finally { clearTimeout(timer) }
   if(source==='geyser') return data.texture_id // "hash" is not the Minecraft texture ID
   const value=data.properties?.find(p=>p.name==='textures')?.value
   if(!value || data.id!==id) return null
@@ -28,16 +37,19 @@ export async function resolveSkin(origin,player) {
   if(player.skin) return Response.json({skin:player.skin})
   const account=identity(player)
   if(!account) return Response.json({skin:null})
-  const key=new Request(origin+'/skin-cache/v1/'+account.source+'/'+account.id)
+  const key=new Request(origin+'/skin-cache/v2/'+account.source+'/'+account.id)
   const cache=caches.default
   const cached=await cache.match(key)
   if(cached) return Response.json(await cached.json())
-  let skin=null
+  let skin=null,issue='unavailable'
   try {
     const result=await lookup(account)
     if(typeof result==='string' && /^[0-9a-f]{32,64}$/.test(result)) skin=result
-  } catch { /* An unavailable provider leaves the local avatar in place. */ }
-  const body={skin}
+  } catch(error) {
+    if(/^provider-[0-9]{3}$/.test(error.message)) issue=error.message
+    else issue=error.name==='AbortError'?'timeout':'fetch-failed'
+  }
+  const body=skin?{skin}:{skin:null,issue}
   try {
     await cache.put(key,Response.json(body,{headers:{'Cache-Control':'public, max-age='+(skin?1800:120)}}))
   } catch { /* Cache failure must not hide a valid skin. */ }
