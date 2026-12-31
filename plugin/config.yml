@@ -1,7 +1,7 @@
 endpoint: ''
 api-key: ''
 money: '%vault_eco_balance%'
-shards: '%excellenteconomy_balance_shards%'
+shards: '%excellenteconomy_balance_raw_shards%'
 team: '%donutteams_name%'
 rank: '%luckperms_primary_group_name%'
 spawners: ''

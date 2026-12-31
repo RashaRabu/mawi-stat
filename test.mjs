@@ -82,7 +82,7 @@ assert.equal((await (await call('?player=user9997')).json()).places.kills,1)
 console.log('Ranking OK: 10000 profiles, cached pagination and lookup')
 
 // Skin requests don't expose the UUID and never resolve offline names to strangers.
-const {identity,resolveSkin}=await import('./skins.js')
+const {identity,resolveSkin,platformFor}=await import('./skins.js')
 const origin='https://shop.example.org'
 const originalFetch=globalThis.fetch
 let requests=0
@@ -99,6 +99,10 @@ globalThis.fetch=async (url,options)=>{
   return Response.json({hash:'c'.repeat(64),texture_id:texture})
 }
 const load=async p=>(await resolveSkin(origin,p)).json()
+assert.equal(platformFor(bed),'Bedrock')
+assert.equal(platformFor({...online,name:'Player1',platform:null}),'Java')
+assert.equal(platformFor({...online,name:'.Player1',platform:null}),null)
+assert.equal(platformFor({...online,platform:'Bedrock'}),'Bedrock')
 assert.equal(identity(bed).id,'2533274790395905')
 assert.deepEqual(await load({...bed,skin:'a'.repeat(64)}),{skin:'a'.repeat(64)})
 assert.deepEqual(await load({id:'12345678-1234-3000-b000-000000000001'}),{skin:null})

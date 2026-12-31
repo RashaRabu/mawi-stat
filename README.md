@@ -1,6 +1,6 @@
 # MawiStat
 
-**Versi 0.3.1** — [Panduan pemasangan toko, profil dan leaderboard MawiSMP](PASANG.md). Website ada di `public/`. Gunakan `/api/stats?view=smp&by=overall` untuk skor lima kategori dan `/api/stats?view=smp&search=nama` untuk pencarian. Jalankan schema.sql terbaru sebelum memasang API, termasuk saat upgrade. Penjelasan di bawah tentang skor 0–10000 hanya berlaku untuk API lama tanpa view.
+**Versi 0.3.2** — [Panduan pemasangan toko, profil dan leaderboard MawiSMP](PASANG.md). Website ada di `public/`. Gunakan `/api/stats?view=smp&by=overall` untuk skor lima kategori dan `/api/stats?view=smp&search=nama` untuk pencarian. Jalankan schema.sql terbaru sebelum memasang API, termasuk saat upgrade. Penjelasan di bawah tentang skor 0–10000 hanya berlaku untuk API lama tanpa view.
 
 [![Build MawiStat](https://github.com/RashaRabu/mawi-stat/actions/workflows/build.yml/badge.svg)](https://github.com/RashaRabu/mawi-stat/actions/workflows/build.yml)
 
@@ -8,7 +8,7 @@ Plugin statistik **MawiSMP** untuk menyimpan data pemain ke MySQL dan menyediaka
 
 **[Unduh MawiStat.jar](https://github.com/RashaRabu/mawi-stat/raw/refs/heads/main/MawiStat.jar)** · [Source plugin](plugin/) · [Contoh konfigurasi](plugin/config.yml) · [API ranking](functions/api/stats.js)
 
-> **Versi uji 0.3.1** dikompilasi dengan Paper API 1.20.4. Kompatibilitas dengan Leaf 26.2 dan MySQL panel masih perlu diuji di server.
+> **Versi uji 0.3.2** dikompilasi dengan Paper API 1.20.4. Kompatibilitas dengan Leaf 26.2 dan MySQL panel masih perlu diuji di server.
 
 ## Cek TPS di Leaf
 
@@ -84,7 +84,7 @@ Tunggu beberapa detik lalu ulangi `mawistat status`. **MySQL OK (0)** berarti pe
 | Money | `%vault_eco_balance%` melalui expansion Vault. Pastikan provider aktif adalah PayCore. |
 | Rank | `%luckperms_primary_group_name%` melalui expansion LuckPerms |
 | Team | `%donutteams_name%` |
-| Shards | `%excellenteconomy_balance_shards%` perlu diverifikasi pada versi ExcellentEconomy yang terpasang. |
+| Shards | `%excellenteconomy_balance_raw_shards%` perlu diverifikasi pada versi ExcellentEconomy yang terpasang. |
 | Spawner | Nonaktif sampai tersedia token jumlah unit milik pemain, termasuk isi stack. |
 
 Gunakan angka mentah untuk saldo. Format singkat seperti `1.2K` diabaikan agar pembulatan tampilan scoreboard tidak memengaruhi ranking.

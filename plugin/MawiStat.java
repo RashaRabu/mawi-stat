@@ -26,6 +26,7 @@ public final class MawiStat extends JavaPlugin implements Listener, ScanPlan.Rea
         var cfg=getConfig();
         for(String key:List.of("rank","team","money","shards","spawners","votes","monthlyVotes")) {
             String token=cfg.getString(key,"");
+            if(key.equals("shards") && token.equalsIgnoreCase(ShardBalance.LEGACY)) token=ShardBalance.RAW;
             if(!token.isBlank()) tokens.put(key,token);
         }
         // SkinsRestorer exposes the active skin via its built-in PAPI expansion.
@@ -70,20 +71,30 @@ public final class MawiStat extends JavaPlugin implements Listener, ScanPlan.Rea
         getServer().getScheduler().runTaskTimer(this,()->schedule(false),600,interval);
         getServer().getScheduler().runTaskTimer(this,this::scanTick,1,1);
     }
+    private String placeholder(Player p,String token) {
+        try { return ((String)parse.invoke(null,p,token)).trim(); }
+        catch (ReflectiveOperationException | RuntimeException e) { return null; }
+    }
     private Object value(Player p,String key) {
         String token = tokens.get(key);
 
-        try {
-            String raw = ((String)parse.invoke(null,p,token)).trim();
-            if(key.equals("skin")) return SkinTexture.id(raw);
-            if(raw.contains("%") || raw.length()>96) return null;
-            if(key.equals("team") || key.equals("rank")) return raw;
-            if(!NUMBER.matcher(raw).matches()) return null;
-            double n = Double.parseDouble(raw);
-            if(Math.abs(n)>9007199254740991d || (n<0 && !key.equals("money"))) return null;
-            if(!key.equals("money") && !key.equals("shards") && n!=Math.floor(n)) return null;
-            return n;
-        } catch (ReflectiveOperationException | RuntimeException e) { return null; }
+        String raw=placeholder(p,token);
+        if(key.equals("skin")) {
+            String texture=SkinTexture.id(raw);
+            return texture!=null?texture:SkinTexture.id(placeholder(p,"%skinsrestorer_texture_url%"));
+        }
+        if(key.equals("shards") && token.equalsIgnoreCase(ShardBalance.RAW)) {
+            Double n=ShardBalance.parse(raw,false);
+            return n!=null?n:ShardBalance.parse(placeholder(p,ShardBalance.LEGACY),true);
+        }
+        if(raw==null) return null;
+        if(raw.contains("%") || raw.length()>96) return null;
+        if(key.equals("team") || key.equals("rank")) return raw;
+        if(!NUMBER.matcher(raw).matches()) return null;
+        double n = Double.parseDouble(raw);
+        if(Math.abs(n)>9007199254740991d || (n<0 && !key.equals("money"))) return null;
+        if(!key.equals("money") && !key.equals("shards") && n!=Math.floor(n)) return null;
+        return n;
     }
     private String platform(Player p) {
         if(isBedrock!=null && floodgate!=null) {

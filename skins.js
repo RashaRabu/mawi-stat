@@ -10,6 +10,15 @@ export function identity(player) {
   return null
 }
 
+// Prefer an explicit Floodgate or configured platform. Offline Java UUIDs
+// identify the local edition only and cannot be used to query Mojang.
+export function platformFor(player) {
+  if(player.platform) return player.platform
+  if(identity(player)?.source==='geyser') return 'Bedrock'
+  if(/^[a-zA-Z0-9_]{3,16}$/.test(player.name) && ['3','4'].includes(player.id[14])) return 'Java'
+  return null
+}
+
 async function lookup({source,id}) {
   const url=source==='geyser'?'https://api.geysermc.org/v2/skin/'+id:
     'https://sessionserver.mojang.com/session/minecraft/profile/'+id
@@ -20,7 +29,7 @@ async function lookup({source,id}) {
   try {
     const response=await fetch(url,{
       redirect:'manual',signal:controller.signal,
-      headers:{'Accept':'application/json','User-Agent':'MawiStat/0.3.1 (+https://github.com/RashaRabu/mawi-stat)'}
+      headers:{'Accept':'application/json','User-Agent':'MawiStat/0.3.2 (+https://github.com/RashaRabu/mawi-stat)'}
     })
     if(!response.ok || response.status===204) throw new Error('provider-'+response.status)
     data=await response.json()

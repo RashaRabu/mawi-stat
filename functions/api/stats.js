@@ -1,4 +1,4 @@
-import {identity,resolveSkin} from '../../skins.js'
+import {identity,resolveSkin,platformFor} from '../../skins.js'
 const fields = ['id','name','updated','kills','deaths','seconds','rank','team','money','shards','spawners']
 const monthPattern=/^[0-9]{4}-(0[1-9]|1[0-2])$/
 const stats = ['votes','kills','deaths','seconds','money','shards','spawners','kd']
@@ -96,7 +96,7 @@ function shopView({rows,boards},q,origin) {
   const month=q.get('month')
   if(month && (!monthPattern.test(month)||by!=='votes'))return error(400,'Bulan tidak valid')
   const publicRow=p=>({
-    name:p.name,rank:p.rank,team:p.team,platform:p.platform,skin:p.skin,updated:p.updated,
+    name:p.name,rank:p.rank,team:p.team,platform:platformFor(p),skin:p.skin,updated:p.updated,
     skinLookup:!p.skin && !!identity(p),
     money:p.money,shards:p.shards,kills:p.kills,deaths:p.deaths,seconds:p.seconds,
     votes:p.votes,monthlyVotes:month?p.months[month]??null:undefined,
