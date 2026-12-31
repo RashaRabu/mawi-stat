@@ -106,20 +106,31 @@ async function loadAtlas(p,objects,cv,refresh){
   // Head, torso, right arm/leg, left arm/leg and their outer layers.
   const coords=[[0,0,32,0],[16,16,16,32],[40,16,40,32],[0,16,0,32],
    modern?[32,48,48,48]:[40,16],modern?[16,48,0,48]:[0,16]];
-  objects.forEach(({faces,w,d,h},n)=>{
+  objects.forEach((part,n)=>{
+   const {faces,w,d,h}=part;
    const [x,y,u,v]=coords[n];
    const regions=[[d,d],[d+w,d],[2*d+w,d],[0,d],[d,0],[d+w,0]];
+   // Minecraft inflates the hat by half a pixel per side, clothing by a quarter.
+   // A 64x32 skin only supplies a second layer for the head.
+   if(modern||n===0)part.outer={inflate:n===0 ? 0.5 : 0.25,faces:[]};
    faces.forEach((face,i)=>{
     const [dx,dy]=regions[i],width=(i===1||i===3)?d:w,height=i>3?d:h;
-    face.width=width;face.height=height;
-    const c=face.getContext('2d');
-    if(!modern&&n>=4){c.translate(width,0);c.scale(-1,1)}
-    const copy=(sx,sy)=>c.drawImage(img,sx+dx,sy+dy,width,height,0,0,width,height);
-    copy(x,y);
-    if(modern||n===0)copy(u,v);
-    c.globalCompositeOperation='source-atop';
-    c.fillStyle='rgba(0,0,0,'+[0,.21,.1,.18,0,.35][i]+')';
-    c.fillRect(0,0,width,height);
+    function paint(canvas,sx,sy){
+     canvas.width=width;canvas.height=height;
+     const c=canvas.getContext('2d');
+     if(!modern&&n>=4){c.translate(width,0);c.scale(-1,1)}
+     c.drawImage(img,sx+dx,sy+dy,width,height,0,0,width,height);
+     // Preserve empty and translucent pixels in the outer skin.
+     c.globalCompositeOperation='source-atop';
+     c.fillStyle='rgba(0,0,0,'+[0,.21,.1,.18,0,.35][i]+')';
+     c.fillRect(0,0,width,height);
+    }
+    paint(face,x,y);
+    if(part.outer){
+     const overlay=document.createElement('canvas');
+     paint(overlay,u,v);
+     part.outer.faces.push(overlay);
+    }
    });
   });
   cv.dataset.skin='minecraft';
@@ -150,6 +161,7 @@ function skinView(cv,p,mode,portrait=false) {
     }
  }
  const {sin,cos}=Math;
+ const corners=[[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1],[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1]];
  const faceIdx=[[0,1,3],[1,5,2],[5,4,6],[4,0,7],[4,5,0],[3,2,7]];
  // Pose the cuboids in model space before projecting the whole figure.
  let lastPose;
@@ -162,8 +174,8 @@ function skinView(cv,p,mode,portrait=false) {
       const side=o.armSide||0;
       const roll=side*lift;
       const tilt=side?o.tilt*(1-lift/2.8):o.tilt;
-      const pt=(i,j,k)=>{
-        let X=i*o.w/2,Y=j*o.h/2,Z=k*o.d/2;
+      const pt=(i,j,k,pad=0)=>{
+        let X=i*(o.w/2+pad),Y=j*(o.h/2+pad),Z=k*(o.d/2+pad);
         if(roll){
           // Pivot two pixels below the top of each arm, at shoulder height.
           const dy=Y+4;
@@ -178,16 +190,25 @@ function skinView(cv,p,mode,portrait=false) {
         const screenY=size[1]/2+(yt-center)*cos(pitch)+v*sin(pitch);
         return [(size[0]/2+u*zoom)*scale,(size[1]+(screenY-size[1])*zoom)*scale,v*cos(pitch)-(yt-center)*sin(pitch)];
       };
-      return {o,depth:pt(0,0,0)[2],pts:[pt(-1,-1,1),pt(1,-1,1),pt(1,1,1),pt(-1,1,1),pt(-1,-1,-1),pt(1,-1,-1),pt(1,1,-1),pt(-1,1,-1)]};
+      return {o,depth:pt(0,0,0)[2],pt};
     });
-    for(const {o,pts} of world.sort((a,b)=>a.depth-b.depth)){
-      faceIdx.forEach(([i,j,k],f)=>{
-        const [x,y]=pts[i],[xx,yy]=pts[j],[xxx,yyy]=pts[k];
-        if((xx-x)*(yyy-y)-(yy-y)*(xxx-x)<=.01)return;
-        const t=o.faces[f];
-        c.setTransform((xx-x)/t.width,(yy-y)/t.width,(xxx-x)/t.height,(yyy-y)/t.height,x,y);
-        c.drawImage(t,-.012,-.012,t.width+.024,t.height+.024);
-      });
+    for(const {o,pt} of world.sort((a,b)=>a.depth-b.depth)){
+      // Keep the shell on its own limb through rotations and shoulder lifts.
+      // Its far faces can show through gaps around the edges of the base.
+      const base=corners.map(([i,j,k])=>pt(i,j,k));
+      const shell=o.outer&&corners.map(([i,j,k])=>pt(i,j,k,o.outer.inflate));
+      function drawFaces(pts,faces,side){
+        faceIdx.forEach(([i,j,k],f)=>{
+          const [x,y]=pts[i],[xx,yy]=pts[j],[xxx,yyy]=pts[k];
+          if(side*((xx-x)*(yyy-y)-(yy-y)*(xxx-x))<=.01)return;
+          const t=faces[f];
+          c.setTransform((xx-x)/t.width,(yy-y)/t.width,(xxx-x)/t.height,(yyy-y)/t.height,x,y);
+          c.drawImage(t,-.012,-.012,t.width+.024,t.height+.024);
+        });
+      }
+      if(shell)drawFaces(shell,o.outer.faces,-1);
+      drawFaces(base,o.faces,1);
+      if(shell)drawFaces(shell,o.outer.faces,1);
     }
     if(burst>0 && burst<1){
       c.resetTransform();
