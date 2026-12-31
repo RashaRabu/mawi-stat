@@ -173,7 +173,8 @@ function benefitList(title, items, variant='') {
 
 const rankTerms = [
   ...(STORE.upgradeRank ? [
-    'Upgrade rank cukup membayar selisih harga.',
+    'Upgrade hanya berlaku dari rank permanen ke rank permanen yang lebih tinggi. Admin akan memeriksa masa berlaku rank.',
+    'Diskon rank tujuan berlaku untuk selisih harga.',
     'Jika rank tujuan punya bonus pembelian, kamu hanya menerima selisihnya saat upgrade.'
   ] : []),
   'Bonus pembelian hanya diberikan satu kali.',
@@ -289,7 +290,7 @@ function info(p,from='') {
   popup(from?'Upgrade '+find(from).nama+' ke '+p.nama:p.nama,`<div class="product-info">${body}
     <div class="purchase">
       ${price(p,quote(p,quantityStep(p),from))}
-      ${from?'<button class="btn wide" data-action="close">Kembali ke keranjang</button>':`<div class="actions">${buttons(p)}</div>`}
+      ${from?'<button class="btn wide" data-action="close">Kembali ke keranjang</button>':`<div class="actions">${buttons(p)}</div>${canUpgradeRank(p)?'<button class="link upgrade-link" data-action="upgrade" data-id="'+p.id+'">'+icon('swap')+' Upgrade rank</button>':''}`}
     </div>
   </div>`);
 }
@@ -306,25 +307,27 @@ function getPerson(form) {
 }
 // Rank dari MawiStat adalah petunjuk untuk checkout. Admin tetap mengecek
 // kepemilikan dan masa berlaku di LuckPerms sebelum memproses upgrade.
-const recipientKey = u => u.edition + ':' + u.nick.trim().toLowerCase();
+function lookupName(u) {
+  const name=u.nick.trim();
+  if(u.edition!=='Bedrock')return name;
+  const prefix=STORE.rankCheck.prefixBedrock||'';
+  return (name.startsWith(prefix)?'':prefix)+name.replace(/ +/g,'_');
+}
+const recipientKey = u => u.edition + ':' + lookupName(u).toLowerCase();
 const manualCheck = 'Admin akan cek rank lewat WhatsApp sebelum pembayaran.';
 const rankTier = id => STORE.ranks.findIndex(r=>r.id===id);
 function rankLookup(person) {
   const cfg=STORE.rankCheck;
   if(!cfg?.url) return {manual:true, message:manualCheck};
-  const prefix=cfg.prefixBedrock;
-  let name=person.nick.trim();
-  if(person.edition==='Bedrock') {
-    if(!prefix) return {manual:true,message:'Prefix Bedrock belum diatur. '+manualCheck};
-    if(!name.startsWith(prefix)) name=prefix+name;
-  }
-  return fetchRank(name, person.edition, cfg);
+  if(person.edition==='Bedrock'&&!cfg.prefixBedrock) return {manual:true,message:manualCheck};
+  return fetchRank(lookupName(person),person.edition,cfg);
 }
 async function fetchRank(name, edition, cfg) {
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),5000);
   try {
     const url=new URL(cfg.url,location.href);
+    if(cfg.url===STORE.statsUrl)url.searchParams.set('view','smp');
     url.searchParams.set('player',name);
     url.searchParams.set('edition',edition);
     const response=await fetch(url,{signal:controller.signal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});
@@ -332,7 +335,7 @@ async function fetchRank(name, edition, cfg) {
     if(!response.ok) throw Error();
     const data=await response.json();
     if(typeof data.name!=='string' || data.name.toLowerCase()!==name.toLowerCase() ||
-       (data.edition && data.edition!==edition) || typeof data.rank!=='string') throw Error();
+       ((data.platform||data.edition) && (data.platform||data.edition)!==edition) || typeof data.rank!=='string') throw Error();
     const updated=Number(data.updated);
     const age=Date.now()-(updated<1e12?updated*1000:updated);
     if(!Number.isFinite(age) || age < -60000 || age > cfg.usiaMaksimalMenit*60000)
@@ -358,7 +361,7 @@ function assessRank(row, result) {
   if(target<0) return {manual:true,message:status(manualCheck)};
   if(result.permanent===false && !p.hari && !c.from)
     return {manual:true,message:status('Minta admin cek perpindahan ke rank permanen.')};
-  if(source===target && !p.hari && result.permanent==null)
+  if(!c.from && source===target && !p.hari && result.permanent==null)
     return {manual:true,message:status('Cek masa berlaku dulu agar rank tidak dibeli dua kali.')};
   if(source>=target) return {blocked:true,message:status(source===target?
     'Rank ini sudah dimiliki.':'Rank yang dimiliki lebih tinggi.')};
@@ -454,8 +457,9 @@ function orderForm(p,mode) {
   const before=STORE.ranks.slice(0,STORE.ranks.findIndex(r=>r.id===p.id));
   const canUpgrade=canUpgradeRank(p);
   if(mode==='upgrade' && !canUpgrade) return;
-  popup((gifting?'Gift · ':'')+label(p),`<form id="order">
+  popup((gifting?'Gift · ':mode==='upgrade'?'Upgrade ke ':'')+label(p),`<form id="order">
     ${gifting?'<h3>Nickname penerima</h3>'+personFields():''}
+    ${mode==='upgrade'?'<p class="source-rank" role="status"></p>':''}
     ${canUpgrade?`<label>Pilihan rank<select name="from"><option value="">Beli rank baru</option>${before.map(r=>`<option value="${r.id}">Upgrade dari ${esc(r.nama)}</option>`).join('')}</select></label><p class="hint"></p>`:''}
     ${quantityStep(p)>1?`<p>${quantityStep(p)} key seharga ${rp(quote(p).total)}. Pilih kelipatan ${quantityStep(p)}.</p>`:''}
     ${p.type==='keys'?`<div class="packs">${keyChoices(p).map(n=>`<button type="button" data-action="pack" data-id="${n}">${n} keys</button>`).join('')}</div>
@@ -479,11 +483,40 @@ function orderForm(p,mode) {
       return;
     }
     const q=quote(p,quantity(),from());
-    $('#quote').innerHTML=price(p,q)+rewardSection(q,from())+(q.bonus?`<em>+ ${q.bonus} bonus · Total ${quantity()+q.bonus} key</em>`:'');
+    const diff=from()?'<div class="upgrade-math"><span>'+esc(find(from()).nama)+' → '+esc(p.nama)+'</span><b>'+rp(p.harga)+' − '+rp(find(from()).harga)+' = '+rp(q.base)+'</b></div>':'';
+    $('#quote').innerHTML=diff+price(p,q)+rewardSection(q,from())+(q.bonus?`<em>+ ${q.bonus} bonus · Total ${quantity()+q.bonus} key</em>`:'');
   };
   form.oninput();
+  if(mode==='upgrade'){
+    const status=form.querySelector('.source-rank');
+    status.textContent=user?'Mengecek rank '+user.nick+'…':'Pilih rank asal. Login saat checkout untuk pengecekan.';
+    if(user){
+      form.elements.from.disabled=true;
+      form.querySelector('button').disabled=true;
+    }
+    if(user)Promise.resolve(rankLookup(user)).then(result=>{
+      if(!form.isConnected)return;
+      status.textContent=result.message;
+      if(result.manual){
+        form.elements.from.disabled=false;
+        form.querySelector('button').disabled=false;
+        return;
+      }
+      const choice=before.some(r=>r.id===result.id);
+      if(!choice||result.permanent===false){
+        status.textContent+=' Upgrade hanya tersedia dari rank permanen yang lebih rendah.';
+        form.elements.from.disabled=true;
+        form.querySelector('button').disabled=true;
+        return;
+      }
+      form.elements.from.value=result.id;
+      form.querySelector('button').disabled=false;
+      form.oninput();
+    });
+  }
   form.onsubmit=e=>{
     e.preventDefault();
+    if(mode==='upgrade' && (!from()||form.querySelector('button').disabled))return;
     const gift=gifting?getPerson(form):null;
     if(gifting&&!gift) return;
     add(p,quantity(),from(),gift);

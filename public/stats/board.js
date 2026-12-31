@@ -5,13 +5,14 @@ const $=sel=>document.querySelector(sel);
 const period=$('#period'),notice=$('#notice');
 const categoriesBar=$('#categories'),rows=$('#rows'),query=$('#find input');
 const tabIndex=()=>Math.max(0,categories.findIndex(([k])=>k===(location.hash==='#vote'?'votes':location.hash.slice(1))));
-let active=tabIndex(),ranking=[],revision=0,firstOpen=true;
+let active=tabIndex(),ranking=[],leaders=[],revision=0,firstOpen=true;
 const monthLabel=v=>new Date(v+'-01T00:00:00Z').toLocaleDateString('id-ID',{month:'long',year:'numeric',timeZone:'Asia/Jakarta'});
 const votes=p=>period.value?p.monthlyVotes:p.votes;
 function fmt(p,k,unit=false){
  if(k==='overall')return points(p.points)+(unit?' poin':'');
- if(p[k]==null)return '—';
  if(k==='time')return unit?p.time.replace('j ',' jam ').replace(/m$/,' mnt'):p.time;
+ if(p[k]==null)return '—';
+ if(k==='kd')return MawiStats.kdText(p.kd);
  if(k==='money')return money(p.money);
  return p[k].toLocaleString('id-ID')+(unit?' '+k:'');
 }
@@ -24,8 +25,8 @@ function renderPodium(key){
   const team=p.team;
   return `<div class="place ${medal(i)}">
    <button class="scene" aria-label="Putar selebrasi ${esc(p.name)}" title="Klik untuk selebrasi"><canvas aria-hidden="true"></canvas></button>
-   <span class="num" aria-hidden="true">${i+1}</span>
-   <button class="desc" data-player="${esc(p.name)}" aria-label="Lihat profil ${esc(p.name)}, peringkat ${i+1}, ${esc(total)}">
+   <span class="num" aria-hidden="true">${key==='votes'&&period.value?i+1:p.places[keyFor(key)]??i+1}</span>
+   <button class="desc" data-player="${esc(p.name)}" aria-label="Lihat profil ${esc(p.name)}, peringkat ${key==='votes'&&period.value?i+1:p.places[keyFor(key)]??i+1}, ${esc(total)}">
      <span class="place-info">${tag(p)}<span class="teamline">${esc(team)}</span></span>
      <strong>${esc(p.name)}</strong>
      <span class="card-score">${art(key)}${esc(total)}</span>${arrow}
@@ -108,12 +109,47 @@ function playEntry(firstOpen=false){
 }
 reduceMotion.addEventListener('change',stopEntry);
 
+$('#compare').onclick=e=>MawiStats.compare(null,null,e.currentTarget);
+const baseline=document.createElement('p');
+baseline.id='baseline';
+$('#columns').before(baseline);
+const progress=(p,k)=>k==='votes'&&period.value?'':MawiStats.movement(p,k);
+function teamBoard(teams){
+ $('#columns').replaceChildren();
+ query.placeholder='Cari team atau anggota…';
+ query.setAttribute('aria-label','Cari team atau anggota');
+ $('#missing').textContent='Team atau anggota tidak ditemukan.';
+ rows.innerHTML=teams.map((t,i)=>`<details class="team-row ${medal((t.position??i+1)-1)}">
+   <summary><b class="shield">${t.position??i+1}</b><span><strong>${esc(t.name)}</strong>
+   <small>${t.members.length} anggota · ${t.kills.toLocaleString('id-ID')} kills</small></span>
+   <b>${points(t.points)} <small>poin</small></b></summary>
+   <div>${t.members.map(m=>`<button type="button" data-member="${esc(m.name)}"><b>${esc(m.name)}</b>
+    <span>${points(m.points)} poin ›</span></button>`).join('')}</div></details>`).join('');
+}
+rows.addEventListener('click',async e=>{
+ const btn=e.target.closest('[data-member]');
+ if(!btn||btn.disabled)return;
+ btn.disabled=true;
+ const state=btn.querySelector('span'),old=state.textContent;
+ state.textContent='Memuat…';
+ try{
+  const p=await request({player:btn.dataset.member});
+  if(btn.isConnected)MawiStats.show(p,btn);
+  state.textContent=old;
+ }catch{state.textContent='Coba lagi'}
+ finally{btn.disabled=false}
+});
 const ready=new Promise(resolve=>runPageLoader(resolve));
 async function renderBoard(){
  const token=++revision;
+ clearTimeout(searchTimer);
+ query.value='';
+ leaders=[];
+ $('.empty').hidden=true;
+ pager.hidden=true;
  stopEntry();
  const [key,label,title,desc]=categories[active];
- const isVote=key==='votes',limit=isVote?10:25;
+ const isVote=key==='votes';
  categoriesBar.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',i===active));
  $('#title').textContent=title;
  $('#description').textContent=desc;
@@ -131,6 +167,16 @@ async function renderBoard(){
  try{
   const data=await request(params);
   if(token!==revision)return;
+  baseline.hidden=true;
+  $('#voteCaption').hidden=true;
+  if(key==='teams'){
+    if(!data.teams.length){notice.textContent='Belum ada team yang tersinkron.';return}
+    notice.hidden=true;
+    $('#standings').hidden=false;
+    drawList(data);
+    return;
+  }
+  query.placeholder='Cari semua pemain…';
   ranking=data.players;
   if(isVote){
     period.replaceChildren(new Option('Total vote',''));
@@ -143,30 +189,17 @@ async function renderBoard(){
   }
   notice.hidden=true;
   $('#standings').hidden=false;
-  $('#playersTitle').textContent='Top '+limit+' pemain';
+  if(ranking[0].since && !(isVote&&period.value)){
+   baseline.hidden=false;
+   baseline.textContent='Perubahan posisi sejak '+new Date(ranking[0].since).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jakarta'})+' WIB';
+  }
   $('#voteCaption').hidden=!isVote;
   $('#voteCaption').textContent=period.value?'Jumlah vote selama '+monthLabel(period.value)+'.':'Jumlah vote sepanjang waktu.';
-  query.setAttribute('aria-label','Cari pemain di Top '+limit);
-  $('#missing').textContent='Pemain tidak ditemukan di Top '+limit+'.';
-  const others=key==='overall'?categories.slice(1):categories.slice(1).filter(([k])=>k!==key).slice(0,2);
-  if(isVote){
-   $('#columns').innerHTML='<span>Posisi</span><span>Pemain</span><span class="value">Vote</span>';
-   rows.innerHTML=ranking.map((p,i)=>`<button class="row cols ${medal(i)}" data-player="${esc(p.name)}">
-    <span class="v-number">${i+1}</span>
-    <span class="person"><canvas aria-hidden="true"></canvas><strong>${esc(p.name)}</strong></span>
-    <span class="v-count">${art('votes')}<b>${esc(votes(p))}</b> vote</span>${arrow}</button>`).join('');
-  }else{
- $('#columns').innerHTML='<span>Posisi</span><span>Player</span>'+others.map((c,i)=>'<span class="more '+(i?'last':'')+'">'+(c[0]==='votes'?'Total vote':c[1])+'</span>').join('')+'<span class="value">'+(key==='overall'?'Poin':label)+'</span>';
- rows.innerHTML=ranking.map((p,i)=>`
-  <button class="row cols ${medal(i)}" data-player="${esc(p.name)}">
-  <span class="badge"><b>${i+1}.</b><canvas aria-hidden="true"></canvas></span>
-  <span class="person"><strong>${esc(p.name)}</strong>${tag(p)}</span>
-  ${others.map(([k],j)=>'<span class="more '+(j?'last':'')+'">'+(key==='overall'?place(p,k):esc(fmt(p,k)))+'</span>').join('')}
-  <span class="value">${esc(fmt(p,key))}</span>${arrow}</button>`).join('');
-  }
+  query.setAttribute('aria-label','Cari semua pemain di kategori ini');
+  $('#missing').textContent='Pemain tidak ditemukan di kategori ini.';
+  leaders=ranking.slice(0,3);
   renderPodium(key);
-  rows.querySelectorAll('canvas').forEach((cv,i)=>skinView(cv,ranking[i],isVote?0:2,true));
-  filterRows();
+  drawList(data);
   await ready;
   if(token!==revision)return;
   playEntry(firstOpen);
@@ -178,16 +211,80 @@ async function renderBoard(){
   notice.querySelector('button').onclick=renderBoard;
  }
 }
-function filterRows(){
- const q=query.value.trim().toLowerCase();
- let count=0;
- for(const row of rows.children){
-  row.hidden=!row.dataset.player.toLowerCase().includes(q);
-  if(!row.hidden)count++;
- }
- $('.empty').hidden=count!==0;
- $('#matches').textContent=count+' pemain ditemukan.';
+const pager=$('#pager');
+let searchTimer, currentPage=1;
+function drawList(data){
+  const [key,label]=categories[active];
+  const isVote=key==='votes',limit=isVote?10:25;
+  const total=data.total, page=data.page||1, pages=Math.ceil(total/limit);
+  currentPage=page;
+  const noun=key==='teams'?'team':'pemain';
+  const start=(page-1)*limit;
+  $('#playersTitle').textContent=query.value.trim()?total+' '+noun+' ditemukan':
+   page===1?'Top '+Math.min(limit,total)+' '+noun:'Peringkat '+(start+1)+'–'+Math.min(start+limit,total);
+  $('#matches').textContent=total+' '+noun+' ditemukan.';
+  $('.empty').hidden=total>0;
+  pager.hidden=pages<=1;
+  $('#prev').disabled=page<=1;
+  $('#next').disabled=page>=pages;
+  $('#page').textContent=page+' / '+pages+' · '+total+' '+noun;
+  if(key==='teams'){ranking=[];teamBoard(data.teams);return}
+  ranking=data.players;
+  const position=(p,i)=>p.position??p.places[keyFor(key)]??start+i+1;
+  const others=key==='overall'?categories.slice(1,6):categories.slice(1,6).filter(([k])=>k!==key).slice(0,2);
+  if(isVote){
+   $('#columns').innerHTML='<span>Posisi</span><span>Pemain</span><span class="value">Vote</span>';
+   rows.innerHTML=ranking.map((p,i)=>`<button class="row cols ${medal(position(p,i)-1)}" data-player="${esc(p.name)}">
+    <span class="v-number">${position(p,i)}</span>
+    <span class="person"><canvas aria-hidden="true"></canvas><strong>${esc(p.name)}</strong></span>
+    <span class="v-count">${art('votes')}<b>${esc(votes(p))}</b> vote ${progress(p,key)}</span>${arrow}</button>`).join('');
+  }else{
+ $('#columns').innerHTML='<span>Posisi</span><span>Player</span>'+others.map((c,i)=>'<span class="more '+(i?'last':'')+'">'+(c[0]==='votes'?'Total vote':c[1])+'</span>').join('')+'<span class="value">'+(key==='overall'?'Poin':label)+'</span>';
+ rows.innerHTML=ranking.map((p,i)=>`
+  <button class="row cols ${medal(position(p,i)-1)}" data-player="${esc(p.name)}">
+  <span class="badge"><b>${position(p,i)}.</b><canvas aria-hidden="true"></canvas></span>
+  <span class="person"><strong>${esc(p.name)}</strong><span>${tag(p)} ${progress(p,key)}</span></span>
+  ${others.map(([k],j)=>'<span class="more '+(j?'last':'')+'">'+(key==='overall'?place(p,k):esc(fmt(p,k)))+'</span>').join('')}
+  <span class="value">${esc(fmt(p,key))}</span>${arrow}</button>`).join('');
+  }
+  rows.querySelectorAll('canvas').forEach((cv,i)=>skinView(cv,ranking[i],isVote?0:2,true));
 }
+function loadList(page=1,delay=0,open=false){
+ const token=++revision;
+ clearTimeout(searchTimer);
+ const key=categories[active][0];
+ const params={by:keyFor(key),page,q:query.value.trim()};
+ if(key==='votes'&&period.value)params.month=period.value;
+ $('#playersTitle').textContent='Memuat…';
+ $('.empty').hidden=true;
+ pager.hidden=true;
+ rows.replaceChildren();
+ searchTimer=setTimeout(async()=>{
+  try{
+   const data=await request(params);
+   if(token!==revision)return;
+   drawList(data);
+   if(open && data.total===1){
+     const first=rows.firstElementChild;
+     (first.querySelector('summary')||first).click();
+   }
+  }catch{
+   if(token!==revision)return;
+   $('#playersTitle').textContent='Gagal memuat peringkat';
+   $('#matches').textContent='Pencarian gagal.';
+   const retry=document.createElement('button');
+   retry.textContent='Coba lagi';
+   retry.onclick=()=>loadList(page);
+   rows.replaceChildren(retry);
+  }
+ },delay);
+}
+function goToPage(n){
+ $('#standings').scrollIntoView({block:'start'});
+ loadList(n);
+}
+$('#prev').onclick=()=>goToPage(currentPage-1);
+$('#next').onclick=()=>goToPage(currentPage+1);
 period.onchange=renderBoard;
 function selectTab(i){
  active=i;query.value='';
@@ -202,15 +299,14 @@ categoriesBar.onclick=e=>{
  categoriesBar.scrollTo({left:btn.offsetLeft-categoriesBar.offsetLeft-(categoriesBar.clientWidth-btn.offsetWidth)/2,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'});
 };
 window.addEventListener('hashchange',()=>{active=tabIndex();query.value='';renderBoard()});
-query.oninput=filterRows;
-$('#clear').onclick=()=>{query.value='';filterRows();query.focus()};
-$('#find').onsubmit=e=>{e.preventDefault();filterRows();const found=rows.querySelectorAll('button:not([hidden])');if(found.length===1)found[0].click();else if(found.length)found[0].focus()};
-
+query.oninput=()=>loadList(1,220);
+$('#clear').onclick=()=>{query.value='';loadList();query.focus()};
+$('#find').onsubmit=e=>{e.preventDefault();loadList(1,0,true)};
 $('#find').insertAdjacentHTML('afterbegin',icon('search'));
 $('#board').onclick=e=>{
  const button=e.target.closest('[data-player]');
  if(!button)return;
- const p=ranking.find(p=>p.name===button.dataset.player);
+ const p=(button.closest('#podium')?leaders:ranking).find(p=>p.name===button.dataset.player);
  if(p)MawiStats.show(p,button);
 };
 const my=$('.my');

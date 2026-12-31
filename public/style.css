@@ -265,3 +265,9 @@ nav b{font-size:.8rem;top:3px;right:5px;min-width:19px}
   .commands ul{columns:2;column-gap:2em}
   .commands li{break-inside:avoid}
 }
+.product .link[data-action=upgrade],.upgrade-link{color:var(--lime,#a3ed64);text-decoration:none;font-size:.92rem;display:inline-flex;align-items:center;justify-content:center;padding:8px 12px;border-radius:6px;background:#31392b;margin-top:14px}
+.source-rank,.upgrade-math{padding:12px 15px;font-size:.9rem;border-radius:6px;background:#30363b;overflow-wrap:anywhere}
+.upgrade-math span{display:block;color:#acfa75;font-weight:700}
+.upgrade-math b{font-size:.85rem;color:#ddd}
+#order .hint{color:#c2cad0;font-size:.88rem}
+#order select:disabled{opacity:1;color:#b8ef93}

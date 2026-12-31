@@ -9,3 +9,9 @@ CREATE TABLE IF NOT EXISTS player_extra (
  id TEXT PRIMARY KEY, updated INTEGER NOT NULL, platform TEXT, skin TEXT,
  votes INTEGER, months TEXT NOT NULL DEFAULT '{}'
 );
+
+-- Daily WIB baseline for changes in SMP leaderboard positions.
+CREATE TABLE IF NOT EXISTS rank_start (
+ day TEXT NOT NULL, part INTEGER NOT NULL, recorded INTEGER NOT NULL,
+ positions TEXT NOT NULL, PRIMARY KEY(day,part)
+);

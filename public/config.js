@@ -15,15 +15,15 @@ const enchantMax = { protection: 'IV', blast: 'IV', feather: 'IV', sharpness: 'V
 const STORE = {
   whatsapp: '628892910155',
   ip: 'mawi.my.id',
-  // Aktifkan lagi setelah pengecekan rank di MawiStat siap.
-  upgradeRank: false,
+  // Upgrade permanen memakai selisih harga dan bonus.
+  upgradeRank: true,
   // Profil & leaderboard MawiStat. Bisa juga URL HTTPS Pages terpisah.
   statsUrl: '/api/stats',
   // URL publik API MawiStat, misalnya https://stats.example.org/api/stats.
   // Kosong = minta admin memeriksa rank di WhatsApp sebelum pembayaran.
   // Isi prefixBedrock sesuai Floodgate, misalnya '.'. null = belum diketahui.
   rankCheck: {
-    url: '', prefixBedrock: null, tanpaRank: ['default'],
+    get url(){return STORE.statsUrl}, prefixBedrock: '.', tanpaRank: ['default'],
     // Alias nama grup LuckPerms ke id rank. Contoh { vip: 'nike' }.
     grup: {}, usiaMaksimalMenit: 30
   },

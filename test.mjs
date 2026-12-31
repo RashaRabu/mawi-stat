@@ -5,11 +5,16 @@ import {onRequest} from './functions/api/stats.js'
 const db=new DatabaseSync(':memory:')
 db.exec(readFileSync('schema.sql','utf8'))
 const env={SYNC_KEY:'x'.repeat(32),DB:{
- prepare(sql){const s=db.prepare(sql); return {bind:(...v)=>()=>s.run(...v),all:()=>({results:s.all()})}},
+ prepare(sql){const s=db.prepare(sql); return {bind:(...v)=>Object.assign(()=>s.run(...v),{all:()=>({results:s.all(...v)})}),all:()=>({results:s.all()})}},
  batch:ops=>ops.forEach(f=>f())
 }}
 globalThis.caches={default:{match(){},put(){}}}
-const call=(path='',opts={})=>onRequest({env,request:new Request('https://example.org/api/stats'+path,opts),waitUntil(){}})
+const call=async(path='',opts={})=>{
+ const jobs=[]
+ const response=await onRequest({env,request:new Request('https://example.org/api/stats'+path,opts),waitUntil:task=>jobs.push(task)})
+ await Promise.all(jobs)
+ return response
+}
 const post=rows=>call('',{method:'POST',headers:{Authorization:'Bearer '+env.SYNC_KEY},body:JSON.stringify(rows)})
 const a={id:crypto.randomUUID(),name:'Mawi',updated:1,kills:8,deaths:0,seconds:18000,money:400,shards:52}
 const b={...a,id:crypto.randomUUID(),name:'Beta',shards:51}
@@ -57,6 +62,30 @@ assert.deepEqual(await (await smp('skin=Mawi')).json(),{skin:'a'.repeat(64)})
 assert.equal((await (await smp('player=Mawi')).json()).skinLookup,false)
 console.log('SMP OK: team updates, profile, search, points, votes')
 
+// The first sync fixes the WIB baseline, including tied positions.
+assert.equal(cleared.places.overall,1)
+assert.equal(cleared.kd,8)
+assert.equal(cleared.change.overall,0)
+assert.ok(cleared.since>0)
+assert.equal((await call('?by=teams')).status,400)
+await post([{...a,team:'Peach',updated:8},{...b,team:'§epeach',updated:9,kills:11,deaths:2,money:500,shards:90,votes:20}])
+const teams=await (await smp('by=teams')).json()
+assert.equal(teams.total,1)
+assert.equal(teams.teams[0].members.length,2)
+assert.equal(teams.teams[0].kills,19)
+assert.equal(teams.teams[0].points,120)
+assert(!('id' in teams.teams[0].members[0]))
+const leaders=await (await smp('by=overall')).json()
+assert.equal(leaders.players[0].change.overall,1)
+assert.equal(leaders.players[1].change.overall,-1)
+assert.equal(leaders.players[1].change.kills,-1)
+assert.equal(leaders.players[1].change.votes,null)
+assert.equal(leaders.players[0].since,cleared.since)
+assert.equal((await (await smp('by=kd')).json()).players[0].name,'Mawi')
+await post([{...b,updated:10,team:'No Team'}])
+assert.equal((await (await smp('by=teams')).json()).teams[0].members.length,1)
+console.log('Teams, K/D, rank gains, losses and ties OK')
+
 // A full cache window serves multiple categories without touching D1 again.
 const cache=new Map()
 globalThis.caches={default:{
@@ -66,6 +95,8 @@ globalThis.caches={default:{
 db.exec("BEGIN")
 const insert=db.prepare("INSERT INTO players(id,name,updated,kills,deaths,seconds,money,shards) VALUES(?,?,1,?,1,20000,10,10)")
 for(let i=0;i<9998;i++) insert.run(crypto.randomUUID(),'User'+i,i)
+const offline='12345678-1234-3000-b000-000000000001'
+db.prepare('UPDATE players SET id=? WHERE name=?').run(offline,'User123')
 db.exec("COMMIT")
 const second=await (await call('?by=kills&page=2')).json()
 assert.equal(second.total,10000)
@@ -76,6 +107,16 @@ assert.equal(stored.boards.kills.length,10000)
 assert.equal(stored.rows[stored.boards.kills[0]].places.kills,1)
 assert.equal((await (await smp('by=overall')).json()).players.length,25)
 assert.equal((await (await smp('search=User123')).json()).players[0].name,'User123')
+const offlineSearch=await (await smp('by=kills&q=UsEr123')).json()
+const local=offlineSearch.players.find(p=>p.name==='User123')
+assert.equal(local.platform,'Java')
+assert.equal(local.position,9875)
+assert.equal(local.skinLookup,false)
+assert.equal((await (await smp('by=kills&page=395')).json()).players.at(-1).name,'User123')
+assert.equal((await (await smp('by=overall&q=User123')).json()).players.some(p=>p.name==='User123'),true)
+assert.equal((await (await smp('by=teams&q=mawi')).json()).teams[0].position,1)
+assert.equal((await (await smp('by=votes&month=2026-12&q=mawi')).json()).players[0].position,1)
+console.log('Global leaderboard search and pages include offline Java accounts without a skin')
 db.close()
 assert.equal((await (await call('?by=seconds')).json()).total,10000)
 assert.equal((await (await call('?player=user9997')).json()).places.kills,1)

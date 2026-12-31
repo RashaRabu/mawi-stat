@@ -74,23 +74,57 @@ function rank(rows) {
   boards.shopPoints=positions('shopPoints')
   return {rows,boards}
 }
+// Capture once after an authenticated sync. Keep reads and the old API working
+// while an existing Worker is waiting for the next sync to create rank_start.
+const categories=['shopPoints','kills','money','shards','seconds','votes','kd']
+const wibDay=()=>new Date(Date.now()+7*3600000).toISOString().slice(0,10)
+async function trackDay(db,rows,day,write) {
+  const load=async()=> (await db.prepare('SELECT recorded,positions FROM rank_start WHERE day = ?').bind(day).all()).results
+  let parts=await load()
+  if(!parts.length && write && rows.length){
+    const started=Date.now()
+    const insert=db.prepare('INSERT OR IGNORE INTO rank_start(day,part,recorded,positions) VALUES(?,?,?,?)')
+    const ops=[]
+    for(let i=0;i<rows.length;i+=4000){
+      const chunk=rows.slice(i,i+4000).map(p=>[p.id,...categories.map(k=>p.places[k]??null)])
+      ops.push(insert.bind(day,ops.length,started,JSON.stringify(chunk)))
+    }
+    ops.push(db.prepare('DELETE FROM rank_start WHERE day < ?').bind(day))
+    await db.batch(ops)
+    parts=await load()
+  }
+  if(!parts.length) return null
+  const prior=new Map()
+  for(const part of parts) for(const positions of JSON.parse(part.positions)) prior.set(positions[0],positions)
+  for(const p of rows){
+    const old=prior.get(p.id)
+    if(old) p.change=categories.map((k,i)=>old[i+1]==null||p.places[k]==null?null:old[i+1]-p.places[k])
+  }
+  return parts[0].recorded
+}
 // Rebuild once per cache window at an active edge, including on plugin sync.
 // Store indices so all boards share a single copy of every profile.
 async function snapshot(origin,env,warmOnly=false) {
-  const key=new Request(origin+'/api/stats?ranked=v3')
+  const day=wibDay()
+  const key=new Request(origin+'/api/stats?ranked=v4-'+day)
   const cache=caches.default
   const hit=await cache.match(key)
-  if(hit) return warmOnly ? null : hit.json()
+  if(hit && (!warmOnly || hit.headers.has('X-Baseline'))) return warmOnly ? null : hit.json()
   const rows=(await env.DB.prepare('SELECT p.*, e.platform, e.skin, e.votes, e.months FROM players p LEFT JOIN player_extra e ON p.id=e.id').all()).results
   const data=rank(rows)
   try {
-    await cache.put(key,Response.json(data,{headers:{'Cache-Control':'public, max-age=300'}}))
+    data.since=await trackDay(env.DB,rows,day,warmOnly)
+  } catch(error) {
+    if(!/no such table: rank_start/i.test(error.message)) console.warn('Rank history unavailable')
+  }
+  try {
+    await cache.put(key,Response.json(data,{headers:{'Cache-Control':'public, max-age=300',...(data.since?{'X-Baseline':'1'}:{})}}))
   } catch { console.warn('Ranking cache unavailable') }
   return data
 }
 // Keep the original API's overall formula intact. The shop uses five equal categories.
 const smpKeys=['kills','money','shards','seconds','votes']
-function shopView({rows,boards},q,origin) {
+function shopView({rows,boards,since},q,origin) {
   const error=(status,message)=>Response.json({error:message},{status})
   const by=q.get('by')||'overall'
   const month=q.get('month')
@@ -100,7 +134,9 @@ function shopView({rows,boards},q,origin) {
     skinLookup:!p.skin && !!identity(p),
     money:p.money,shards:p.shards,kills:p.kills,deaths:p.deaths,seconds:p.seconds,
     votes:p.votes,monthlyVotes:month?p.months[month]??null:undefined,
-    points:p.points,places:Object.fromEntries(smpKeys.map(k=>[k,p.places[k]??null]))
+    points:p.points,kd:p.kd,since:since??null,
+    places:Object.fromEntries(categories.map((k,i)=>[i?k:'overall',p.places[k]??null])),
+    change:Object.fromEntries(categories.map((k,i)=>[i?k:'overall',p.change?.[i]??null]))
   })
   if(q.has('skin') || q.has('player') || q.has('search')){
     if(q.has('skin')){
@@ -122,11 +158,45 @@ function shopView({rows,boards},q,origin) {
       .sort((a,b)=>Number(match(b))-Number(match(a))||a.name.localeCompare(b.name))
     return Response.json({players:found.slice(0,10).map(publicRow)})
   }
+  // Filter after ranking, before pagination. Search never renumbers results.
+  const filter=(q.get('q')||'').trim().toLowerCase()
+  if(filter.length>96)return error(400,'Pencarian terlalu panjang')
+  const page=Math.max(1,parseInt(q.get('page'),10)||1)
+  const limit=by==='votes'?10:25
+  const offset=(page-1)*limit
+  const matches=name=>name.toLowerCase().includes(filter)
+  if(by==='teams'){
+    // Group everyone in the snapshot before limiting the leaderboard.
+    const teams=new Map()
+    for(const i of boards.shopPoints){
+      const p=rows[i]
+      const name=(p.team||'').replace(/§[0-9a-fklmnorx]/gi,'').trim()
+      if(/^(?:-|none|null|no[ _]?team|tidak ada|belum ada|%.*%)?$/i.test(name))continue
+      const key=name.toLowerCase()
+      if(!teams.has(key))teams.set(key,{name,score:0,kills:0,members:[]})
+      const t=teams.get(key)
+      t.score+=p.shopPoints
+      t.kills+=p.kills
+      t.members.push(p)
+    }
+    const list=[...teams.values()].sort((a,b)=>b.score-a.score||b.kills-a.kills||a.name.localeCompare(b.name))
+    list.forEach((t,i)=>t.position=i+1)
+    const result=filter?list.filter(t=>matches(t.name)||t.members.some(p=>matches(p.name))):list
+    return Response.json({by,page,total:result.length,teams:result.slice(offset,offset+limit).map(t=>({
+      position:t.position,
+      name:t.name,kills:t.kills,points:20*t.score/Math.max(1,rows.length-1),
+      members:t.members.map(p=>({name:p.name,points:p.points,rank:p.rank}))
+    }))})
+  }
   let list=boards[by==='overall'?'shopPoints':by].map(i=>rows[i])
   if(month)list=rows.filter(p=>p.months[month]!=null)
     .sort((a,b)=>b.months[month]-a.months[month]||a.name.localeCompare(b.name))
   const months=by==='votes'?[...new Set(rows.flatMap(p=>Object.keys(p.months)))].sort().reverse().slice(0,3):undefined
-  return Response.json({by,months,total:list.length,players:list.slice(0,by==='votes'?10:25).map(publicRow)})
+  const positions=month?new Map(list.map((p,i)=>[p,i+1])):null
+  if(filter) list=list.filter(p=>matches(p.name))
+  return Response.json({by,page,months,total:list.length,players:list.slice(offset,offset+limit).map(p=>({
+    ...publicRow(p),position:month?positions.get(p):p.places[by==='overall'?'shopPoints':by]
+  }))})
 }
 
 export async function onRequest(context) {
@@ -147,9 +217,10 @@ async function handle({request,env,waitUntil}) {
   const url=new URL(request.url)
   const q=url.searchParams
   const key=q.get('by')||'overall'
-  if(![...stats,'overall'].includes(key)) return new Response(null,{status:400})
-  const {rows,boards}=await snapshot(url.origin,env)
-  if(q.get('view')==='smp')return shopView({rows,boards},q,url.origin)
+  if(!(key==='teams' && q.get('view')==='smp') && ![...stats,'overall'].includes(key)) return new Response(null,{status:400})
+  const data=await snapshot(url.origin,env)
+  if(q.get('view')==='smp')return shopView(data,q,url.origin)
+  const {rows,boards}=data
   if(q.has('player')) {
     const term=q.get('player').toLowerCase()
     const p=rows.find(p=>p.id===term || p.name.toLowerCase()===term)

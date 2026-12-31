@@ -100,3 +100,41 @@ dialog .v3 .stage{height:218px}
 .v3 .stat dd{max-width:100%}
 .balance{color:inherit;font:inherit;letter-spacing:inherit;text-align:left;overflow-wrap:anywhere;text-decoration:underline dotted #939393;text-underline-offset:4px}
 .balance:hover,.balance:focus-visible{color:#a3ef66}
+#profile .stage{
+ background:linear-gradient(0deg,#222 0,transparent 58%),linear-gradient(115deg,#16181cd9,transparent 67%),
+ repeating-linear-gradient(132deg,#ffffff08 0 18px,transparent 18px 46px),color-mix(in srgb,var(--tone) 50%,#15171a)
+}
+.banner-rank{position:absolute;z-index:-1;font-size:clamp(48px,15vw,86px);line-height:1;letter-spacing:-4px;text-transform:uppercase;font-weight:900;color:#ffffff24;transform:skewY(-9deg);max-width:100%;overflow:hidden;white-space:nowrap}
+.profile-actions,.card-export{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:13px}
+.profile-actions button,.card-export a,.card-export button,.switch{font-size:13px;font-weight:700;padding:10px 12px;border-radius:6px;color:#e4edf4;background:#393f47;flex:1;text-align:center}
+.profile-actions .versus,.card-export a{background:#9ded5b;color:#182616}
+.card-export img{width:100%;border-radius:8px}
+.card-export:empty{display:none}
+.achieve{margin:0 13px 14px;border-radius:7px;background:#2e3135;padding:12px;font-size:13px}
+.achieve summary{font-weight:700;cursor:pointer}
+.achieve summary b{color:var(--lime);float:right}
+.achieve p{margin:10px 0;color:#c9d0d9}
+.award{display:flex;gap:10px;align-items:center;border-top:1px solid #ffffff14;padding:10px 0}
+.award svg{width:26px;filter:grayscale(1)}
+.award.earned svg{filter:none}
+.award small{display:block;color:#bdc4cc}
+.award span{margin-left:auto;font-size:11px;color:#c4c8cb}
+.earned span,.leads,.move.naik{color:var(--lime)}
+.move{color:#acb6c0;font-size:11px;font-weight:700;white-space:nowrap}
+.move.turun{color:#ff938a}
+#profile .stats .stat:last-child{grid-column:1/-1;flex-direction:row;justify-content:space-between;align-items:center}
+.comparison{padding:2px 13px 14px;text-align:center}
+.comparison h3{font-size:19px;margin-bottom:12px}
+.duel{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.duelist{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px 4px 12px;border-radius:9px;background:linear-gradient(155deg,color-mix(in srgb,var(--rank) 40%,#242931) 0 47%,#2c3037 47%)}
+.duelist canvas{width:100%;height:135px;object-fit:contain}
+.duelist b{overflow-wrap:anywhere;max-width:100%;font-size:14px}
+.duelist small{color:var(--rank);text-transform:uppercase;font-size:11px;font-weight:700}
+.duelist.choose{background:#292e35;border:1px dashed #636e7c;color:#d3dae2;min-height:170px;font-size:13px}
+.duelist strong{font-size:36px;color:var(--lime)}
+.duel i{position:absolute;left:50%;top:38%;translate:-50% -50%;font-weight:900;color:#acf366;font-size:20px;text-shadow:0 3px 0 #121411;background:#17191d;padding:7px;border-radius:9px}
+.switch,.comparison p{font-size:12px;margin:10px 0;color:#d5dbe3}
+.switch{color:var(--lime);background:transparent;padding:4px}
+.scores>div{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;background:#2d3137;padding:10px 4px;font-size:13px;margin-bottom:5px;border-radius:5px;align-items:center;overflow-wrap:anywhere}
+.scores span{font-size:12px;color:#c0c8cf}
+@media(prefers-reduced-motion:no-preference){.duelist canvas{animation:mawiSkin .4s ease-out}}

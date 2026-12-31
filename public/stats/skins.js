@@ -56,7 +56,9 @@ async function loadAtlas(p,objects,cv,refresh){
  if(!cv.isConnected || typeof hash!=='string'||!/^[a-f0-9]{32,64}$/.test(hash))return;
  const img=new Image();
  img.referrerPolicy='no-referrer';
- img.onload=()=>{
+ img.crossOrigin='anonymous';
+ img.src='https://textures.minecraft.net/texture/'+hash;
+ await img.decode();
   if(!cv.isConnected || img.width!==64||![32,64].includes(img.height))return;
   const modern=img.height===64;
   // Head, torso, right arm/leg, left arm/leg and their outer layers.
@@ -80,8 +82,6 @@ async function loadAtlas(p,objects,cv,refresh){
   });
   cv.dataset.skin='minecraft';
   refresh();
- };
- img.src='https://textures.minecraft.net/texture/'+hash;
 }
 function skinView(cv,p,mode,portrait=false) {
  const podium=portrait==='podium';
@@ -89,7 +89,7 @@ function skinView(cv,p,mode,portrait=false) {
  const full=mode===1||mode===3;
  const size=full?[38,40]:mode===2?[28,19]:[9,9];
  const context=cv.getContext('2d');const scale=portrait?12:full?16:23;cv.width=size[0]*scale;cv.height=size[1]*scale;
- let yaw=mode===0?0:mode===3?-.48:-.39;
+ let yaw=mode===0?0:mode===3?(p.faceRight ? .62:-.48):-.39;
  const pitch=mode===0?0:mode===3?.18:mode===2?.1:.16;
  const box=(x,y,z,w,h,d,front,side,top,rear,tilt=0,turn=0)=>{
     const flat=front.map(r=>r.slice(0,d));
@@ -163,7 +163,7 @@ function skinView(cv,p,mode,portrait=false) {
  }
  render();
  cv.dataset.skin='mawi';
- loadAtlas(p,objects,cv,()=>render(...lastPose));
+ cv.skinReady=loadAtlas(p,objects,cv,()=>render(...lastPose)).catch(()=>{});
  if(!mode||portrait===true)return;
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const tau=2*Math.PI;

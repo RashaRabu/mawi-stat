@@ -49,7 +49,8 @@ const tiles={
  team:['.ddddddddd','.dwaaabbbd','.daaaaabbd','.daaabbbbd','.daabbdddd','.ddd dd....'.replace(' ',''),'.dd.......','.dd.......','.dd.......','dddd......'],
  platform:['dddddddddd','dwaaaaaabd','daaaaaaabd','daaaaabbbd','daabbbbbbd','dbbbbbbbbd','dddddddddd','....dd....','..dddddd..']
 };
-const fields=[['money','Total uang','#a3ef66','#ffe053','#bd7814'],['shards','Shards','#69e2ff','#41ecff','#278acb'],['kills','Kills','#ffb771','#5ce7e6','#258597'],['deaths','Deaths','#ff827e','#e4e1dc','#99919c'],['team','Team','#aa9aff','#c587ff','#8a50d5'],['time','Playtime','#82c0ff','#f8d465','#448de5'],['votes','Total vote','#ffe271','#ffe14c','#ef982c'],['platform','Platform','#85dfae','#72ec9b','#4a9d6d']];
+tiles.kd=['...dddd...','.dda aabdd.'.replace(' ',''),'.dawwaaabd','daaddddaab','dadwwddabb','dadwwddabb','daaddddabb','.daaaabbd.','.ddbbbbdd.','...dddd...'];
+const fields=[['money','Total uang','#a3ef66','#ffe053','#bd7814'],['shards','Shards','#69e2ff','#41ecff','#278acb'],['kills','Kills','#ffb771','#5ce7e6','#258597'],['deaths','Deaths','#ff827e','#e4e1dc','#99919c'],['kd','K/D','#70ecca','#6de5d4','#2a9c89'],['team','Team','#aa9aff','#c587ff','#8a50d5'],['time','Playtime','#82c0ff','#f8d465','#448de5'],['votes','Total vote','#ffe271','#ffe14c','#ef982c'],['platform','Platform','#85dfae','#72ec9b','#4a9d6d']];
 function pixel([key,,tone,a,b]){
  const pal={d:'#14171e',w:'#fff',a,b};
  return '<svg viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true">'+tiles[key].map((r,y)=>[...r].map((p,x)=>pal[p]?'<rect x="'+x+'" y="'+y+'" width="1" height="1" fill="'+pal[p]+'"/>':'').join('')).join('')+'</svg>';
@@ -60,10 +61,12 @@ const categories=[
  ['money','Uang','Top Uang','Pemain dengan saldo uang tertinggi di server.'],
  ['shards','Shards','Top Shards','Pemain dengan jumlah Shards terbanyak.'],
  ['time','Playtime','Top Playtime','Pemain dengan total waktu bermain terlama.'],
- ['votes','Vote','Top Voter','']
+ ['votes','Vote','Top Voter',''],
+ ['kd','K/D','Top K/D','Kill dibagi death. Kalau belum pernah mati, K/D sama dengan jumlah kill.'],
+ ['teams','Team','Top Team','Total poin Overall semua anggota yang tersinkron. Jika seri, total kill menentukan urutan.']
 ];
 tiles.overall=['.dddddddd.','ddwaaaaabd','dawaaaabbd','dbwaaabbad','.ddaaabdd.','...dabd...','....ab....','...daab...','..daaaabd.','..ddddddd.'];
-const art=key=>pixel(key==='overall'?['overall','Overall','','#ffe365','#da8c25']:fields.find(f=>f[0]===key));
+const art=key=>pixel(key==='overall'?['overall','Overall','','#ffe365','#da8c25']:fields.find(f=>f[0]===(key==='teams'?'team':key)));
 const host=document.createElement('mawi-profile');
 document.body.append(host);
 const root=host.attachShadow({mode:'open'});
@@ -95,7 +98,7 @@ function player(row){
  const seconds=row.seconds;
  const prefix=STORE.rankCheck.prefixBedrock;
  return {
-   ...row,rank,rc:rankColors[rank.toLowerCase()]||'#cfd5df',
+   ...row,kd:row.kd??row.kills/Math.max(1,row.deaths),rank,rc:Object.hasOwn(rankColors,rank.toLowerCase())?rankColors[rank.toLowerCase()]:'#cfd5df',
    team:/^(?:-|none|null|no team|no_team|tidak ada|belum ada|%.*%)?$/i.test(team)?'':team,
    platform:row.platform||(prefix?(row.name.startsWith(prefix)?'Bedrock':'Java'):'—'),
    time:Math.floor(seconds/3600)+'j '+String(Math.floor(seconds/60)%60).padStart(2,'0')+'m',
@@ -113,6 +116,7 @@ async function request(params){
    if(!response.ok)throw Object.assign(Error(),{status:response.status});
    const body=await response.json();
    if(params.player)return player(body);
+   if(params.by==='teams' && Array.isArray(body.teams))return body;
    if(!Array.isArray(body.players))throw Error();
    return {...body,players:body.players.map(player)};
  }finally{clearTimeout(timeout)}
@@ -121,7 +125,7 @@ const message=e=>e.status===404?'Pemain belum tersinkron. Cek nickname dan edisi
  e.status===409?'Nama pemain tidak unik. Hubungi admin.':'Statistik server belum tersedia. Coba lagi nanti.';
 function ownName(u){
  const prefix=STORE.rankCheck.prefixBedrock;
- const name=u.nick.trim();
+ const name=u.nick.trim().replace(/ +/g,'_');
  return u.edition==='Bedrock' && prefix && !name.startsWith(prefix)?prefix+name:name;
 }
 const keyFor=k=>k==='time'?'seconds':k;
@@ -135,6 +139,98 @@ function money(n){
  while(value>=999.995 && i<suffix.length-1){value/=1000;i++}
  return '$'+(n<0?'-':'')+value.toLocaleString('id-ID',{maximumFractionDigits:2})+suffix[i];
 }
+const kdText=n=>n.toLocaleString('id-ID',{minimumFractionDigits:2,maximumFractionDigits:2});
+const timeWIB=t=>new Date(t).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jakarta'});
+function movement(p,key){
+ const n=p.change?.[keyFor(key)];
+ if(!Number.isInteger(n)||!n||!p.since)return '';
+ const dir=n>0?'naik':'turun';
+ return '<span class="move '+dir+'" title="Sejak '+timeWIB(p.since)+' WIB" aria-label="Posisi '+dir+' '+Math.abs(n)+'">'+(n>0?'▲ '+n:'▼ '+(-n))+'</span>';
+}
+function badges(p){
+ const goals=[
+  ['kills','First Blood','1 kill',p.kills>=1],
+  ['money','Millionaire','Saldo $1M',p.money>=1e6],
+  ['shards','Collector','10.000 Shards',p.shards>=10000],
+  ['time','Veteran','100 jam bermain',p.seconds>=360000],
+  ['kills','PvP Legend','100 kill',p.kills>=100],
+  ['votes','Top Voter','Top 3 vote dengan minimal 1 vote',p.votes>0&&p.places.votes<=3],
+  ['overall','Elite','Top 3 Overall dengan poin positif',p.points>0&&p.places.overall<=3]
+ ];
+ const earned=goals.filter(g=>g[3]);
+ return '<details class="achieve"><summary>Pencapaian <b>'+earned.length+' / '+goals.length+'</b></summary><p>Badge mengikuti statistik terbaru.</p>'+
+ goals.map(([key,title,goal,has])=>'<div class="award '+(has?'earned':'')+'">'+art(key)+'<div><b>'+title+'</b><small>'+goal+'</small></div><span>'+(has?'Diraih':'Terkunci')+'</span></div>').join('')+'</details>';
+}
+function playerActions(p){
+ $('.versus').onclick=()=>compare(p);
+ $('.card-btn').onclick=async e=>{
+  const btn=e.currentTarget;
+  const area=$('.card-export');
+  btn.disabled=true;btn.textContent='Menyiapkan…';
+  try{
+   const blob=await mawiCard(p,area,[['K/D',kdText(p.kd)],['Kills',p.kills],['Deaths',p.deaths],
+    ['Saldo',money(p.money)],['Shards',p.shards?.toLocaleString('id-ID')??'—'],['Playtime',p.time]],place(p,'overall'));
+   if(!area.isConnected)return;
+   const file=new File([blob],'MawiSMP-'+p.name.replace(/[^a-zA-Z0-9_.-]/g,'_')+'.png',{type:blob.type});
+   const url=URL.createObjectURL(blob);
+   const download=document.createElement('a');
+   download.href=url;download.download=file.name;download.textContent='Unduh PNG';
+   const preview=new Image();preview.alt='Player Card '+p.name;preview.src=url;
+   area.replaceChildren(preview,download);
+   if(navigator.canShare?.({files:[file]})){
+    const share=document.createElement('button');share.textContent='Bagikan';
+    share.onclick=()=>navigator.share({files:[file]}).catch(err=>{if(err.name!=='AbortError')download.click()});
+    area.append(share);
+   }
+   btn.textContent='Tutup kartu';btn.disabled=false;
+   const clear=()=>{URL.revokeObjectURL(url);area.replaceChildren();};
+   const observer=new MutationObserver(()=>{if(!area.isConnected){clear();observer.disconnect()}});
+   observer.observe(main,{childList:true});
+   btn.onclick=()=>{observer.disconnect();clear();btn.textContent='Player Card';playerActions(p)};
+   preview.onload=()=>preview.scrollIntoView({block:'nearest'});
+  }catch{btn.disabled=false;btn.textContent='Coba lagi';area.textContent='Kartu gagal dibuat. Coba lagi.'}
+ };
+}
+let picking=null;
+function compare(first,second,opener){
+ if(!modal.open)show(null,opener);
+ profileVersion++;hideResults();input.value='';
+ modal.scrollTop=0;
+ nav.innerHTML='<button class="mine">'+(first?'← Profil '+esc(first.name):'Batal')+'</button>';
+ $('.mine').onclick=()=>first?show(first):modal.close();
+ picking=first&&second?null:p=>{
+  if(first&&first.name.toLowerCase()===p.name.toLowerCase()){
+   results.hidden=false;results.textContent='Pilih pemain yang berbeda.';return;
+  }
+  if(first)compare(first,p);else compare(p);
+ };
+ input.placeholder=picking?(first?'Cari lawan…':'Cari pemain pertama…'):'Cari pemain…';
+ const side=(player,i)=>player?`<button class="duelist" style="--rank:${player.rc}" data-side="${i}">
+   <canvas aria-hidden="true"></canvas><b>${esc(player.name)}</b><small>${esc(player.rank)}</small></button>`:
+   '<button class="duelist choose" data-side="'+i+'"><strong>+</strong>'+(i?'Pemain kedua':'Pemain pertama')+'</button>';
+ const rows=[
+  ['points','Overall',points],['kd','K/D',kdText],['kills','Kills'],['deaths','Deaths'],
+  ['money','Uang',money],['shards','Shards'],['seconds','Playtime',(_,p)=>p.time],['votes','Vote']
+ ];
+ const stats=rows.map(([key,label,fmt=n=>n.toLocaleString('id-ID')])=>{
+  const a=first?.[key],b=second?.[key];
+  const delta=a==null||b==null?0:(a-b)*(key==='deaths'?-1:1);
+  const score=(p,n,win)=>'<b class="'+(win?'leads':'')+'">'+(n==null?'—':esc(fmt(n,p)))+'</b>';
+  return '<div>'+score(first,a,delta>0)+'<span>'+label+'</span>'+score(second,b,delta<0)+'</div>';
+ }).join('');
+ main.innerHTML=`<section class="comparison"><h3>Bandingkan pemain</h3>
+   <div class="duel">${side(first,0)}<i>VS</i>${side(second,1)}</div>
+   ${second?'<button class="switch">Ganti lawan</button>':'<p>Pilih '+(first?'lawan':'pemain pertama')+' lewat pencarian di atas.</p>'}
+   <div class="scores">${stats}</div></section>`;
+ main.querySelectorAll('.duelist').forEach((el,i)=>{
+  const p=i?second:first;
+  if(p)skinView(el.querySelector('canvas'),{...p,faceRight:!i},3,true);
+  el.onclick=()=>p?show(p):input.focus();
+ });
+ if(second)$('.switch').onclick=()=>compare(first);
+ $('.example').textContent=second?'Hijau menandai nilai unggul. Untuk deaths, lebih sedikit lebih baik.':'';
+ if(picking)input.focus();else $('.switch').focus({preventScroll:true});
+}
 function render(p){
  const stats=fields.map(row=>{
   const [key,label,tone]=row;
@@ -144,17 +240,20 @@ function render(p){
    const balance=short===exact?esc(short):`<button class="balance" aria-pressed="false" title="Lihat saldo lengkap">${esc(short)}</button>`;
    return `<div class="stat" style="--tone:${tone}"><dt>${pixel(row)+label}</dt><dd>${balance}</dd></div>`;
   }
+  if(key==='kd')val=kdText(p.kd);
   if(key==='time')val=val.replace('j ',' jam ').replace(/m$/,' mnt');
   if(key==='team'&&!p.team)val='Belum ada';
   return '<div class="stat" style="--tone:'+tone+'"><dt>'+pixel(row)+label+'</dt><dd>'+esc(val)+'</dd></div>';
  }).join('');
- main.innerHTML=`<section class="design v3"><article class="card"><div class="stage">
+ main.innerHTML=`<section class="design v3"><article class="card"><div class="stage" style="--tone:${p.rc}"><span class="banner-rank" aria-hidden="true">${esc(p.rank)}</span>
  <canvas tabindex="0" role="button" title="Ketuk untuk selebrasi · Geser untuk memutar" aria-label="Skin ${esc(p.name)}. Ketuk atau tekan Enter untuk selebrasi." class="skin"></canvas>
  <button class="turn" aria-label="Putar skin">${icon('spin')}</button></div>
  <div class="identity"><h3>${esc(p.name)}</h3><div class="meta"><span style="--rank:${p.rc}" class="rank">${icon('rank')}${esc(p.rank)}</span></div></div>
- <div class="breakdown"><div><b>Overall</b><strong>${points(p.points)} / 100</strong></div><ul>
- ${categories.slice(1).map(([k,label])=>'<li>'+art(k)+(k==='votes'?'Total vote':label)+'<b>'+place(p,k)+'</b></li>').join('')}</ul></div>
- <dl class="stats">${stats}</dl></article></section>`;
+ <div class="profile-actions"><button class="versus">Bandingkan</button><button class="card-btn">Player Card</button></div>
+ <div class="card-export"></div>
+ <div class="breakdown"><div><b>Overall ${place(p,'overall')} ${movement(p,'overall')}</b><strong>${points(p.points)} / 100</strong></div><ul>
+ ${categories.slice(1,6).map(([k,label])=>'<li>'+art(k)+(k==='votes'?'Total vote':label)+'<b>'+place(p,k)+'</b></li>').join('')}</ul></div>
+ <dl class="stats">${stats}</dl>${badges(p)}</article></section>`;
  const balance=$('.balance');
  if(balance)balance.onclick=()=>{
   const expand=balance.getAttribute('aria-pressed')!=='true';
@@ -162,6 +261,7 @@ function render(p){
   balance.title=expand?'Singkat saldo':'Lihat saldo lengkap';
   balance.textContent=expand?amount(p.money):money(p.money);
  };
+ playerActions(p);
  skinView($('.skin'),p,3);
  $('.example').textContent='Sinkron terakhir · '+new Date(p.updated).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})+' WIB';
 }
@@ -185,7 +285,7 @@ async function search(submit=false){
   for(const p of players){
    const btn=document.createElement('button');
    btn.innerHTML='<canvas aria-hidden="true"></canvas><span>'+esc(p.name)+'</span><small>'+esc(p.platform)+'</small>';
-   btn.onclick=()=>show(p);results.append(btn);skinView(btn.firstChild,p,0,true);
+   btn.onclick=()=>picking?picking(p):show(p);results.append(btn);skinView(btn.firstChild,p,0,true);
   }
   if(submit)results.querySelector('button')?.click();
  }catch(e){if(version===searchVersion)results.textContent=message(e)}
@@ -206,6 +306,7 @@ modal.onpointerdown=e=>{if(!e.target.closest('.profile-tools'))hideResults()};
 const board=!!document.querySelector('#board');
 const login=board?'./index.html?from=leaderboard#account':'#account';
 function show(p,button){
+ picking=null;input.placeholder="Cari pemain…";
  if(!modal.open)source=button;
  profileVersion++;hideResults();input.value='';main.replaceChildren();$('.example').textContent='';
  const u=accountSession.read();
@@ -258,5 +359,5 @@ async function avatar(button){
   button.replaceChildren(head);skinView(head,p,0,true);
  }catch{/* Keep the account icon usable while the server is offline. */}
 }
-return {show,own,avatar,hide:()=>modal.close(),modal,accountSession,request,esc,art,categories,icon,place,keyFor,points,money};
+return {show,own,avatar,compare,movement,kdText,hide:()=>modal.close(),modal,accountSession,request,esc,art,categories,icon,place,keyFor,points,money};
 })();
