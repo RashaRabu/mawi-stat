@@ -48,7 +48,7 @@ const STORE = {
   // Flash sale terpisah dari diskon di atas. Harga final, tanpa diskon tambahan.
   event: {
     aktif: true, judul: 'CHRISTMAS SALE!',
-    mulai: '2026-12-01T00:00:00+07:00', selesai: '2027-01-01T00:00:00+07:00',
+    mulai: '2026-12-01T00:00:00+07:00', selesai: '2027-01-07T00:00:00+07:00',
     promo: [
       { id: 'gucci30', rank: 'gucci', hari: 30, harga: 50000, terjual: 0 },
       { id: 'mawi30', rank: 'mawi', hari: 30, harga: 60000, terjual: 0 }
