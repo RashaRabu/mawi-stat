@@ -26,7 +26,7 @@ function texture(rows,pal,shade){
 // One request per player for the podium, rows, profile, and account icon.
 const lookups=new Map();
 async function resolveTexture(p){
- if(p.texture || !p.skinLookup)return p.texture;
+ if(p.texture || !p.skinLookup)return {skin:p.texture,model:p.model};
  const saved=lookups.get(p.name);
  if(saved && saved.until>Date.now())return saved.promise;
  const url=new URL(STORE.statsUrl,location.href);
@@ -35,7 +35,7 @@ async function resolveTexture(p){
  const controller=new AbortController();
  const timeout=setTimeout(()=>controller.abort(),7500);
  const promise=fetch(url,{credentials:'omit',signal:controller.signal})
-  .then(r=>r.ok?r.json():null).then(data=>data?.skin)
+  .then(r=>r.ok?r.json():null)
   .catch(()=>null).finally(()=>clearTimeout(timeout));
  if(lookups.size>=100)lookups.delete(lookups.keys().next().value);
  lookups.set(p.name,{promise,until:Date.now()+120000});
@@ -50,9 +50,41 @@ function hoodie(p){
    k:'hsl('+hue+' 32% 23%)',K:'hsl('+hue+' 35% 32%)',i:'hsl('+hue+' 54% 30%)',
    H:'hsl('+(seed%42)+' 38% '+(9+(seed>>8&31))+'%)',h:'hsl('+(seed%42)+' 40% '+(17+(seed>>8&31))+'%)'};
 }
-// Standard 64x64 skin atlas. Only load texture hashes, never arbitrary URLs.
+// SkinsRestorer often supplies only a hash. Check the padding in both arm
+// textures, including the opaque black/white padding used by some editors.
+const models=new Map();
+function armModel(img,hash,model){
+ if(img.height===32)return 'classic';
+ if(model==='slim'||model==='classic')return model;
+ if(models.has(hash))return models.get(hash);
+ const canvas=document.createElement('canvas');
+ canvas.width=canvas.height=64;
+ const ctx=canvas.getContext('2d');
+ ctx.drawImage(img,0,0);
+ const pixels=ctx.getImageData(0,0,64,64).data;
+ function padding(x,y,w,h){
+   let color;
+   for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++){
+     const k=4*(j*64+i);
+     if(!pixels[k+3])continue;
+     const v=pixels[k];
+     if((v!==0&&v!==255)||pixels[k+1]!==v||pixels[k+2]!==v||pixels[k+3]!==255)return false;
+     if(color!==undefined&&color!==v)return false;
+     color=v;
+   }
+   return true;
+ }
+ const slim=[[40,16],[32,48]].every(([x,y])=>
+   padding(x+10,y,2,4)&&padding(x+14,y+4,2,12)&&
+   (!pixels[4*((y+4)*64+x+14)+3]||!padding(x,y+4,14,12)));
+ const result=slim?'slim':'classic';
+ if(models.size>=200)models.delete(models.keys().next().value);
+ models.set(hash,result);
+ return result;
+}
+// Only load texture hashes, never arbitrary URLs.
 async function loadAtlas(p,objects,cv,refresh){
- const hash=await resolveTexture(p);
+ const {skin:hash,model}=await resolveTexture(p)??{};
  if(!cv.isConnected || typeof hash!=='string'||!/^[a-f0-9]{32,64}$/.test(hash))return;
  const img=new Image();
  img.referrerPolicy='no-referrer';
@@ -61,6 +93,16 @@ async function loadAtlas(p,objects,cv,refresh){
  await img.decode();
   if(!cv.isConnected || img.width!==64||![32,64].includes(img.height))return;
   const modern=img.height===64;
+  const layout=armModel(img,hash,model);
+  if(layout==='slim'){
+    for(const part of objects)if(part.armSide){
+      // Keep the inner edge against the torso. Width also drives all six UV
+      // regions below, for both the base layer and the sleeves.
+      part.w=3;
+      part.x-=part.armSide*.5;
+      part.y+=.5;
+    }
+  }
   // Head, torso, right arm/leg, left arm/leg and their outer layers.
   const coords=[[0,0,32,0],[16,16,16,32],[40,16,40,32],[0,16,0,32],
    modern?[32,48,48,48]:[40,16],modern?[16,48,0,48]:[0,16]];
@@ -81,6 +123,7 @@ async function loadAtlas(p,objects,cv,refresh){
    });
   });
   cv.dataset.skin='minecraft';
+  cv.dataset.model=layout;
   refresh();
 }
 function skinView(cv,p,mode,portrait=false) {

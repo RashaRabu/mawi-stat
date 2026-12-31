@@ -34,11 +34,15 @@ async function lookup({source,id}) {
     if(!response.ok || response.status===204) throw new Error('provider-'+response.status)
     data=await response.json()
   } finally { clearTimeout(timer) }
-  if(source==='geyser') return data.texture_id // "hash" is not the Minecraft texture ID
+  if(source==='geyser') {
+    const model=typeof data.is_steve==='boolean'?(data.is_steve?'classic':'slim'):undefined
+    return {skin:data.texture_id,model} // "hash" is not the Minecraft texture ID
+  }
   const value=data.properties?.find(p=>p.name==='textures')?.value
   if(!value || data.id!==id) return null
-  const urlString=JSON.parse(atob(value)).textures?.SKIN?.url
-  return /^https?:\/\/textures\.minecraft\.net\/texture\/([a-f0-9]{32,64})$/.exec(urlString)?.[1]
+  const texture=JSON.parse(atob(value)).textures?.SKIN
+  const skin=/^https?:\/\/textures\.minecraft\.net\/texture\/([a-f0-9]{32,64})$/.exec(texture?.url)?.[1]
+  return {skin,model:texture?.metadata?.model==='slim'?'slim':'classic'}
 }
 
 // Called separately so an upstream timeout never delays stats or plugin sync.
@@ -46,21 +50,21 @@ export async function resolveSkin(origin,player) {
   if(player.skin) return Response.json({skin:player.skin})
   const account=identity(player)
   if(!account) return Response.json({skin:null})
-  const key=new Request(origin+'/skin-cache/v3/'+account.source+'/'+account.id)
+  const key=new Request(origin+'/skin-cache/v4/'+account.source+'/'+account.id)
   const cache=caches.default
   const cached=await cache.match(key)
   if(cached) return Response.json(await cached.json())
-  let skin=null,issue='unavailable'
+  let texture=null,issue='unavailable'
   try {
     const result=await lookup(account)
-    if(typeof result==='string' && /^[0-9a-f]{32,64}$/.test(result)) skin=result
+    if(typeof result?.skin==='string' && /^[0-9a-f]{32,64}$/.test(result.skin)) texture=result
   } catch(error) {
     if(/^provider-[0-9]{3}$/.test(error.message)) issue=error.message
     else issue=error.name==='AbortError'?'timeout':'fetch-failed'
   }
-  const body=skin?{skin}:{skin:null,issue}
+  const body=texture??{skin:null,issue}
   try {
-    await cache.put(key,Response.json(body,{headers:{'Cache-Control':'public, max-age='+(skin?1800:120)}}))
+    await cache.put(key,Response.json(body,{headers:{'Cache-Control':'public, max-age='+(texture?1800:120)}}))
   } catch { /* Cache failure must not hide a valid skin. */ }
   return Response.json(body)
 }

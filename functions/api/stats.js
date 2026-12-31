@@ -184,6 +184,7 @@ function shopView({rows,boards,since},q,origin) {
     const result=filter?list.filter(t=>matches(t.name)||t.members.some(p=>matches(p.name))):list
     return Response.json({by,page,total:result.length,teams:result.slice(offset,offset+limit).map(t=>({
       position:t.position,
+      representative:t.position<=3?publicRow(t.members[0]):undefined,
       name:t.name,kills:t.kills,points:20*t.score/Math.max(1,rows.length-1),
       members:t.members.map(p=>({name:p.name,points:p.points,rank:p.rank}))
     }))})

@@ -74,6 +74,8 @@ assert.equal(teams.total,1)
 assert.equal(teams.teams[0].members.length,2)
 assert.equal(teams.teams[0].kills,19)
 assert.equal(teams.teams[0].points,120)
+assert.equal(teams.teams[0].representative.name,teams.teams[0].members[0].name)
+assert.equal('id' in teams.teams[0].representative,false)
 assert(!('id' in teams.teams[0].members[0]))
 const leaders=await (await smp('by=overall')).json()
 assert.equal(leaders.players[0].change.overall,1)
@@ -151,13 +153,14 @@ const texture='b'.repeat(64)
 const bed={id:'00000000-0000-0000-0009-000000000001',platform:null}
 const online={id:crypto.randomUUID(),platform:'Java'}
 const profile=online.id.replaceAll('-','')
-const textureData=url=>btoa(JSON.stringify({textures:{SKIN:{url}}}))
+let slim=false
+const textureData=url=>btoa(JSON.stringify({textures:{SKIN:{url,metadata:slim?{model:'slim'}:undefined}}}))
 let javaUrl='http://textures.minecraft.net/texture/'+texture
 globalThis.fetch=async (url,options)=>{
   assert.equal(options.redirect,"manual")
   requests++
   if(url.endsWith(profile))return Response.json({id:profile,properties:[{name:'textures',value:textureData(javaUrl)}]})
-  return Response.json({hash:'c'.repeat(64),texture_id:texture})
+  return Response.json({hash:'c'.repeat(64),texture_id:texture,is_steve:slim?false:undefined})
 }
 const load=async p=>(await resolveSkin(origin,p)).json()
 assert.equal(platformFor(bed),'Bedrock')
@@ -170,8 +173,14 @@ assert.deepEqual(await load({id:'12345678-1234-3000-b000-000000000001'}),{skin:n
 assert.equal(requests,0)
 assert.deepEqual(await load(bed),{skin:texture})
 assert.deepEqual(await load(bed),{skin:texture})
-assert.deepEqual(await load(online),{skin:texture})
+assert.deepEqual(await load(online),{skin:texture,model:'classic'})
 assert.equal(requests,2)
+cache.clear()
+slim=true
+assert.deepEqual(await load(online),{skin:texture,model:'slim'})
+assert.deepEqual(await load(bed),{skin:texture,model:'slim'})
+assert.deepEqual(await load(bed),{skin:texture,model:'slim'})
+assert.equal(requests,4)
 cache.clear()
 javaUrl='https://evil.example/'+texture
 assert.deepEqual(await load(online),{skin:null,issue:'unavailable'})

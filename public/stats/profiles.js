@@ -121,7 +121,10 @@ async function request(params){
    if(!response.ok)throw Object.assign(Error(),{status:response.status});
    const body=await response.json();
    if(params.player)return player(body);
-   if(params.by==='teams' && Array.isArray(body.teams))return body;
+   if(params.by==='teams' && Array.isArray(body.teams)){
+     for(const team of body.teams)if(team.representative)team.representative=player(team.representative);
+     return body;
+   }
    if(!Array.isArray(body.players))throw Error();
    return {...body,players:body.players.map(player)};
  }finally{clearTimeout(timeout)}

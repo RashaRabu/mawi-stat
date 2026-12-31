@@ -5,7 +5,7 @@ const $=sel=>document.querySelector(sel);
 const period=$('#period'),notice=$('#notice');
 const categoriesBar=$('#categories'),rows=$('#rows'),query=$('#find input');
 const tabIndex=()=>Math.max(0,categories.findIndex(([k])=>k===(location.hash==='#vote'?'votes':location.hash.slice(1))));
-let active=tabIndex(),ranking=[],leaders=[],revision=0,firstOpen=true;
+let active=tabIndex(),ranking=[],leaders=[],revision=0;
 const monthLabel=v=>new Date(v+'-01T00:00:00Z').toLocaleDateString('id-ID',{month:'long',year:'numeric',timeZone:'Asia/Jakarta'});
 const votes=p=>period.value?p.monthlyVotes:p.votes;
 function fmt(p,k,unit=false){
@@ -19,23 +19,24 @@ function fmt(p,k,unit=false){
 const tag=p=>'<span class="tag" style="--rc:'+p.rc+'">'+esc(p.rank)+'</span>';
 const medal=i=>['gold','silver','bronze'][i]||'';
 const arrow='<span aria-hidden="true" class="arrow"></span>';
-function renderPodium(key){
- $('#podium').innerHTML=ranking.slice(0,3).map((p,i)=>{
-  const total=key==='votes'?votes(p)+' vote':fmt(p,key,true);
-  const team=p.team;
+function renderPodium(key,teams){
+ $('#podium').innerHTML=leaders.map((p,i)=>{
+  const team=teams?.[i];
+  const total=team?points(team.points)+' poin':key==='votes'?votes(p)+' vote':fmt(p,key,true);
+  const position=team?.position??p.position??i+1;
+  const caption=team?'Wakil · '+p.name:p.team;
   return `<div class="place ${medal(i)}" style="--rank:${p.rc}">
    <button class="scene" aria-label="Putar selebrasi ${esc(p.name)}" title="Klik untuk selebrasi"><canvas aria-hidden="true"></canvas></button>
-   <span class="num" aria-hidden="true">${key==='votes'&&period.value?i+1:p.places[keyFor(key)]??i+1}</span>
-   <button class="desc" data-player="${esc(p.name)}" aria-label="Lihat profil ${esc(p.name)}, peringkat ${key==='votes'&&period.value?i+1:p.places[keyFor(key)]??i+1}, ${esc(total)}">
-     <span class="place-info">${tag(p)}<span class="teamline">${esc(team)}</span></span>
-     <strong>${esc(p.name)}</strong>
+   <span class="num" aria-hidden="true">${position}</span>
+   <button class="desc" data-player="${esc(p.name)}" aria-label="Lihat profil ${esc(p.name)}${team?', wakil '+esc(team.name):''}, peringkat ${position}, ${esc(total)}">
+     <span class="place-info">${team?'':tag(p)}<span class="teamline">${esc(caption)}</span></span>
+     <strong>${esc(team?.name??p.name)}</strong>
      <span class="card-score">${art(key)}${esc(total)}</span>${arrow}
    </button>
   </div>`;
  }).join('');
  $('#podium').querySelectorAll('.scene').forEach((scene,i)=>{
-  const cheer=skinView(scene.querySelector('canvas'),ranking[i],2,'podium');
-  scene.onclick=()=>cheer();
+  scene.onclick=skinView(scene.querySelector('canvas'),leaders[i],2,'podium');
  });
 }
 // One page transition per navigation. Redrawing a tab or dialog stays local.
@@ -67,12 +68,14 @@ window.addEventListener('pageshow',event=>{
   if(event.persisted)runPageLoader();
 });
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');
-let playing=[];
+let playing=[],cheerTimers=[];
 function stopEntry(){
+ for(const timer of cheerTimers)clearTimeout(timer);
+ cheerTimers=[];
  for(const animation of playing)animation.cancel();
  playing=[];
 }
-function playEntry(firstOpen=false){
+function playEntry(){
  stopEntry();
  if(reduceMotion.matches||!Element.prototype.animate)return;
  const ease='cubic-bezier(.21,.75,.26,1)';
@@ -94,18 +97,19 @@ function playEntry(firstOpen=false){
     move(card,[{clipPath:'polygon(0 0,-2% 0,-30% 100%,0 100%)'},
       {clipPath:'polygon(0 0,130% 0,100% 100%,0 100%)'}],510,t,'cubic-bezier(.42,0,.16,1)');
     move(skin,[{transform:'translateX(52%)',opacity:0},{transform:'translateX(0)',opacity:1}],490,t+210);
-    if(firstOpen){
-      const scene=card.querySelector('.scene');
-      setTimeout(()=>{
-        if(scene.isConnected&&!reduceMotion.matches&&!modal.open)scene.onclick();
-      },t+360);
-    }
+    const scene=card.querySelector('.scene');
+    // Replay for each newly mounted podium. Don't restart on search/paging.
+    const delay=ms=>new Promise(done=>cheerTimers.push(setTimeout(done,ms)));
+    // Give a slow texture a short head start without holding up the page.
+    Promise.all([delay(t+360),Promise.race([skin.skinReady,delay(t+1050)])]).then(()=>{
+      if(scene.isConnected&&!reduceMotion.matches&&!modal.open)scene.onclick();
+    });
     move(label,[{transform:'translateX(-28px)',opacity:0},{transform:'translateX(0)',opacity:1}],365,t+145);
     ribbon(medal,t+175);
  });
  lift($('#standings .listbar'),385,14,360);
  lift($('#columns'),440,12,320);
- document.querySelectorAll('#rows .row:nth-child(-n+6)').forEach((el,i)=>lift(el,470+i*48,15,320));
+ document.querySelectorAll('#rows > :nth-child(-n+6)').forEach((el,i)=>lift(el,470+i*48,15,320));
 }
 reduceMotion.addEventListener('change',stopEntry);
 
@@ -173,34 +177,34 @@ async function renderBoard(){
     if(!data.teams.length){notice.textContent='Belum ada team yang tersinkron.';return}
     notice.hidden=true;
     $('#standings').hidden=false;
-    drawList(data);
-    return;
+    leaders=data.teams.slice(0,3).map(t=>t.representative).filter(Boolean);
+    renderPodium(key,data.teams);
+  }else{
+    query.placeholder='Cari semua pemain…';
+    ranking=data.players;
+    if(isVote){
+      period.replaceChildren(new Option('Total vote',''));
+      for(const m of data.months||[])if(/^\d{4}-\d\d$/.test(m))period.add(new Option(monthLabel(m),m));
+      period.value=params.month||'';
+    }
+    notice.hidden=ranking.length>0;
+    if(!ranking.length)notice.textContent='Belum ada data untuk kategori ini. Cari nama untuk melihat profil.';
+    $('#standings').hidden=false;
+    if(ranking[0]?.since && !(isVote&&period.value)){
+     baseline.hidden=false;
+     baseline.textContent='Perubahan posisi sejak '+new Date(ranking[0].since).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jakarta'})+' WIB';
+    }
+    $('#voteCaption').hidden=!isVote;
+    $('#voteCaption').textContent=period.value?'Jumlah vote selama '+monthLabel(period.value)+'.':'Jumlah vote sepanjang waktu.';
+    query.setAttribute('aria-label','Cari semua pemain di kategori ini');
+    $('#missing').textContent='Pemain tidak ditemukan di kategori ini.';
+    leaders=ranking.slice(0,3);
+    renderPodium(key);
   }
-  query.placeholder='Cari semua pemain…';
-  ranking=data.players;
-  if(isVote){
-    period.replaceChildren(new Option('Total vote',''));
-    for(const m of data.months||[])if(/^\d{4}-\d\d$/.test(m))period.add(new Option(monthLabel(m),m));
-    period.value=params.month||'';
-  }
-  notice.hidden=ranking.length>0;
-  if(!ranking.length)notice.textContent='Belum ada data untuk kategori ini. Cari nama untuk melihat profil.';
-  $('#standings').hidden=false;
-  if(ranking[0]?.since && !(isVote&&period.value)){
-   baseline.hidden=false;
-   baseline.textContent='Perubahan posisi sejak '+new Date(ranking[0].since).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jakarta'})+' WIB';
-  }
-  $('#voteCaption').hidden=!isVote;
-  $('#voteCaption').textContent=period.value?'Jumlah vote selama '+monthLabel(period.value)+'.':'Jumlah vote sepanjang waktu.';
-  query.setAttribute('aria-label','Cari semua pemain di kategori ini');
-  $('#missing').textContent='Pemain tidak ditemukan di kategori ini.';
-  leaders=ranking.slice(0,3);
-  renderPodium(key);
   drawList(data);
   await ready;
   if(token!==revision)return;
-  playEntry(firstOpen);
-  firstOpen=false;
+  playEntry();
  }catch(e){
   if(token!==revision)return;
   notice.hidden=false;
