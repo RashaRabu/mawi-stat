@@ -1,6 +1,6 @@
 # MawiStat
 
-**Versi 0.3.0** — [Panduan pemasangan toko, profil dan leaderboard MawiSMP](PASANG.md). Website ada di `public/`. Gunakan `/api/stats?view=smp&by=overall` untuk skor lima kategori dan `/api/stats?view=smp&search=nama` untuk pencarian. Jalankan schema.sql terbaru sebelum memasang API, termasuk saat upgrade. Penjelasan di bawah tentang skor 0–10000 hanya berlaku untuk API lama tanpa view.
+**Versi 0.3.1** — [Panduan pemasangan toko, profil dan leaderboard MawiSMP](PASANG.md). Website ada di `public/`. Gunakan `/api/stats?view=smp&by=overall` untuk skor lima kategori dan `/api/stats?view=smp&search=nama` untuk pencarian. Jalankan schema.sql terbaru sebelum memasang API, termasuk saat upgrade. Penjelasan di bawah tentang skor 0–10000 hanya berlaku untuk API lama tanpa view.
 
 [![Build MawiStat](https://github.com/RashaRabu/mawi-stat/actions/workflows/build.yml/badge.svg)](https://github.com/RashaRabu/mawi-stat/actions/workflows/build.yml)
 
@@ -8,7 +8,7 @@ Plugin statistik **MawiSMP** untuk menyimpan data pemain ke MySQL dan menyediaka
 
 **[Unduh MawiStat.jar](https://github.com/RashaRabu/mawi-stat/raw/refs/heads/main/MawiStat.jar)** · [Source plugin](plugin/) · [Contoh konfigurasi](plugin/config.yml) · [API ranking](functions/api/stats.js)
 
-> **Versi uji 0.3.0** dikompilasi dengan Paper API 1.20.4. Kompatibilitas dengan Leaf 26.2 dan MySQL panel masih perlu diuji di server.
+> **Versi uji 0.3.1** dikompilasi dengan Paper API 1.20.4. Kompatibilitas dengan Leaf 26.2 dan MySQL panel masih perlu diuji di server.
 
 ## Cek TPS di Leaf
 

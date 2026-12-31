@@ -1,4 +1,4 @@
-# MawiStat 0.3.0 untuk MawiSMP
+# MawiStat 0.3.1 untuk MawiSMP
 
 ## Cloudflare Workers untuk toko yang sudah online
 
@@ -59,7 +59,9 @@ mawistat status
 
 - **Vote** dibiarkan kosong karena nama plugin belum diketahui. Jika pakai VotingPlugin, uji `papi parse NamaPlayer %VotingPlugin_Total_AllTime%` dan `papi parse NamaPlayer %VotingPlugin_Total_Monthly%`. Jika hasilnya angka mentah, isi `votes` dan `monthlyVotes` dengan placeholder masing-masing, restart dan sync. Total dan bulanan berbeda. Pilihan bulan memuat tiga bulan terakhir yang punya sampel. Bulan memakai WIB, sesuaikan waktu reset plugin vote. Data bulanan adalah nilai terakhir saat pemain terdeteksi, bukan riwayat yang diimpor.
 - **Bedrock** terdeteksi melalui Floodgate API jika tersedia di backend. Jika tidak, isi `bedrock-prefix` dengan prefix sebenarnya di config.yml. Jika prefix belum diketahui, platform bisa tampil “—”. Untuk login tanpa mengetik prefix, isi `rankCheck.prefixBedrock` di public/config.js dengan prefix yang sama. Gunakan nickname lengkap sesuai server untuk tes awal.
-- **Skin** dibaca dari tekstur profil Paper jika tersedia. Browser memuat PNG dari textures.minecraft.net. Tampilan standar Mawi dipakai jika skin tidak tersedia, termasuk sebagian akun Bedrock atau offline. Render memakai model lengan standar. Waktu sinkron terakhir bukan indikator online.
+- **Skin** MawiStat 0.3.1 membaca `%skinsrestorer_texture_id%` melalui PlaceholderAPI saat SkinsRestorer aktif di backend. Cek di console dengan `papi parse NamaPlayer %skinsrestorer_texture_id%` saat pemain online. Hasil normal berupa hash tekstur. Jika hasilnya kosong, Error, atau placeholder mentah, cek versi SkinsRestorer dan `papi list`. Profil Paper dipakai jika tersedia.
+- **Pembaruan dari 0.3.0** Hentikan server, ganti JAR lama dengan satu `plugins/MawiStat.jar`, pertahankan config.yml dan mulai ulang. Jalankan `mawistat sync` saat pemain online. Cache statistik bisa tertinggal hingga 5 menit.
+- **Tekstur cadangan** Ketika server tidak mengirim skin, halaman meminta `/api/stats?view=smp&skin=NamaPlayer` hanya untuk UUID Floodgate (XUID ke Geyser) atau UUID Java v4 (profil Mojang). Worker menyimpan hasil pencarian maksimal 30 menit dan kegagalan 2 menit. Browser memuat PNG dari textures.minecraft.net. Akun offline tidak dicocokkan berdasarkan nama saja. Jika skin tidak tersedia, avatar lokal memakai warna berdasarkan nickname. Model memakai lengan standar.
 - **Poin** dihitung di API sebelum dipotong ke Top 25. Kills, uang, shards, playtime, dan total vote masing-masing maksimal 20. Data kosong atau nol menyumbang 0. Selama vote belum aktif, maksimum 80. Peringkat yang sama mendapat poin sama, lalu nama mengurutkan tampilan. Top vote berisi maksimum 10 pemain.
 - **Privasi** profil dan statistik bersifat publik. Tampilan `view=smp` tidak menyertakan UUID. Endpoint API lama tanpa view tetap tersedia termasuk UUID. Login toko menyimpan nickname dan edisi lokal, tidak memverifikasi kepemilikan. Pengecekan rank checkout dan upgrade berbayar tetap mengikuti konfigurasi toko, terpisah dari tampilan statistik. Jangan gunakan profil sebagai bukti pembayaran.
 

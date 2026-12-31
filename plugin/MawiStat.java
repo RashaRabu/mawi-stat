@@ -28,6 +28,10 @@ public final class MawiStat extends JavaPlugin implements Listener, ScanPlan.Rea
             String token=cfg.getString(key,"");
             if(!token.isBlank()) tokens.put(key,token);
         }
+        // SkinsRestorer exposes the active skin via its built-in PAPI expansion.
+        // Keep this in the normal scan budget, never query an offline player.
+        if(getServer().getPluginManager().isPluginEnabled("SkinsRestorer"))
+            tokens.put("skin","%skinsrestorer_texture_id%");
         prefix=cfg.getString("bedrock-prefix","").trim();
         if(getServer().getPluginManager().isPluginEnabled("floodgate")) {
             try {
@@ -71,6 +75,7 @@ public final class MawiStat extends JavaPlugin implements Listener, ScanPlan.Rea
 
         try {
             String raw = ((String)parse.invoke(null,p,token)).trim();
+            if(key.equals("skin")) return SkinTexture.id(raw);
             if(raw.contains("%") || raw.length()>96) return null;
             if(key.equals("team") || key.equals("rank")) return raw;
             if(!NUMBER.matcher(raw).matches()) return null;
@@ -96,9 +101,7 @@ public final class MawiStat extends JavaPlugin implements Listener, ScanPlan.Rea
         // Only read the local profile. Never download a texture on the game thread.
         try {
             var skin=p.getPlayerProfile().getTextures().getSkin();
-            if(skin!=null && "textures.minecraft.net".equalsIgnoreCase(skin.getHost())
-                    && skin.getPath().matches("/texture/[0-9a-f]{32,64}"))
-                row.put("skin",skin.getPath().substring(9));
+            if(skin!=null) row.put("skin",SkinTexture.id(skin.toExternalForm()));
         } catch(RuntimeException ignored) { }
         row.put("updated",System.currentTimeMillis());
         row.put("kills",p.getStatistic(Statistic.PLAYER_KILLS));
@@ -117,7 +120,7 @@ public final class MawiStat extends JavaPlugin implements Listener, ScanPlan.Rea
     }
     private void collect(Player p,Map<String,Object> values,boolean flush) {
         var row=vanilla(p);
-        row.putAll(values);
+        values.forEach((k,v)->{ if(v!=null) row.put(k,v); });
         if(values.get("monthlyVotes")!=null)
             row.put("voteMonth",java.time.YearMonth.now(WIB).toString());
         if(mysql!=null) mysql.offer(row,flush);
@@ -168,7 +171,10 @@ public final class MawiStat extends JavaPlugin implements Listener, ScanPlan.Rea
                 else if(p==null) message="Gunakan /mawistat check <player online>";
                 else {
                     var row=vanilla(p);
-                    for(String k:tokens.keySet()) row.put(k,value(p,k));
+                    for(String k:tokens.keySet()) {
+                        Object v=value(p,k);
+                        if(v!=null || !row.containsKey(k)) row.put(k,v);
+                    }
                     message=row.toString();
                 }
             }

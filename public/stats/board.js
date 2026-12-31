@@ -1,6 +1,6 @@
 'use strict';
 (()=>{
-const {modal,accountSession,request,esc,art,categories,icon,place,keyFor,points}=MawiStats;
+const {modal,accountSession,request,esc,art,categories,icon,place,keyFor,points,money}=MawiStats;
 const $=sel=>document.querySelector(sel);
 const period=$('#period'),notice=$('#notice');
 const categoriesBar=$('#categories'),rows=$('#rows'),query=$('#find input');
@@ -12,7 +12,8 @@ function fmt(p,k,unit=false){
  if(k==='overall')return points(p.points)+(unit?' poin':'');
  if(p[k]==null)return '—';
  if(k==='time')return unit?p.time.replace('j ',' jam ').replace(/m$/,' mnt'):p.time;
- return (k==='money'?'$':'')+p[k].toLocaleString('id-ID')+(unit&&k!=='money'?' '+k:'');
+ if(k==='money')return money(p.money);
+ return p[k].toLocaleString('id-ID')+(unit?' '+k:'');
 }
 const tag=p=>'<span class="tag" style="--rc:'+p.rc+'">'+esc(p.rank)+'</span>';
 const medal=i=>['gold','silver','bronze'][i]||'';

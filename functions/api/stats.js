@@ -1,3 +1,4 @@
+import {identity,resolveSkin} from '../../skins.js'
 const fields = ['id','name','updated','kills','deaths','seconds','rank','team','money','shards','spawners']
 const monthPattern=/^[0-9]{4}-(0[1-9]|1[0-2])$/
 const stats = ['votes','kills','deaths','seconds','money','shards','spawners','kd']
@@ -89,18 +90,25 @@ async function snapshot(origin,env,warmOnly=false) {
 }
 // Keep the original API's overall formula intact. The shop uses five equal categories.
 const smpKeys=['kills','money','shards','seconds','votes']
-function shopView({rows,boards},q) {
+function shopView({rows,boards},q,origin) {
   const error=(status,message)=>Response.json({error:message},{status})
   const by=q.get('by')||'overall'
   const month=q.get('month')
   if(month && (!monthPattern.test(month)||by!=='votes'))return error(400,'Bulan tidak valid')
   const publicRow=p=>({
     name:p.name,rank:p.rank,team:p.team,platform:p.platform,skin:p.skin,updated:p.updated,
+    skinLookup:!p.skin && !!identity(p),
     money:p.money,shards:p.shards,kills:p.kills,deaths:p.deaths,seconds:p.seconds,
     votes:p.votes,monthlyVotes:month?p.months[month]??null:undefined,
     points:p.points,places:Object.fromEntries(smpKeys.map(k=>[k,p.places[k]??null]))
   })
-  if(q.has('player') || q.has('search')){
+  if(q.has('skin') || q.has('player') || q.has('search')){
+    if(q.has('skin')){
+      const name=q.get('skin')
+      const found=rows.filter(p=>p.name===name)
+      if(found.length!==1)return error(found.length?409:404,'Profil tidak ditemukan atau ambigu')
+      return resolveSkin(origin,found[0])
+    }
     const exact=q.has('player')
     const term=q.get(exact?'player':'search').trim().toLowerCase()
     if(!term||term.length>64)return error(400,'Nama tidak valid')
@@ -141,7 +149,7 @@ async function handle({request,env,waitUntil}) {
   const key=q.get('by')||'overall'
   if(![...stats,'overall'].includes(key)) return new Response(null,{status:400})
   const {rows,boards}=await snapshot(url.origin,env)
-  if(q.get('view')==='smp')return shopView({rows,boards},q)
+  if(q.get('view')==='smp')return shopView({rows,boards},q,url.origin)
   if(q.has('player')) {
     const term=q.get('player').toLowerCase()
     const p=rows.find(p=>p.id===term || p.name.toLowerCase()===term)

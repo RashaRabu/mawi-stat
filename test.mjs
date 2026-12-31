@@ -50,6 +50,11 @@ assert.equal((await (await smp('by=votes&month=2026-12')).json()).players[0].mon
 assert.equal((await smp('by=votes&month=2026-15')).status,400)
 assert.equal((await smp('player=unknown')).status,404)
 assert.equal((await smp('search=')).status,400)
+assert.equal((await smp('skin=unknown')).status,404)
+assert.equal((await smp('skin=Mawi')).status,200)
+await post([{...a,updated:7,skin:'a'.repeat(64)}])
+assert.deepEqual(await (await smp('skin=Mawi')).json(),{skin:'a'.repeat(64)})
+assert.equal((await (await smp('player=Mawi')).json()).skinLookup,false)
 console.log('SMP OK: team updates, profile, search, points, votes')
 
 // A full cache window serves multiple categories without touching D1 again.
@@ -75,3 +80,37 @@ db.close()
 assert.equal((await (await call('?by=seconds')).json()).total,10000)
 assert.equal((await (await call('?player=user9997')).json()).places.kills,1)
 console.log('Ranking OK: 10000 profiles, cached pagination and lookup')
+
+// Skin requests don't expose the UUID and never resolve offline names to strangers.
+const {identity,resolveSkin}=await import('./skins.js')
+const origin='https://shop.example.org'
+const originalFetch=globalThis.fetch
+let requests=0
+const texture='b'.repeat(64)
+const bed={id:'00000000-0000-0000-0009-000000000001',platform:null}
+const online={id:crypto.randomUUID(),platform:'Java'}
+const profile=online.id.replaceAll('-','')
+const textureData=url=>btoa(JSON.stringify({textures:{SKIN:{url}}}))
+let javaUrl='http://textures.minecraft.net/texture/'+texture
+globalThis.fetch=async url=>{
+  requests++
+  if(url.endsWith(profile))return Response.json({id:profile,properties:[{name:'textures',value:textureData(javaUrl)}]})
+  return Response.json({hash:'c'.repeat(64),texture_id:texture})
+}
+const load=async p=>(await resolveSkin(origin,p)).json()
+assert.equal(identity(bed).id,'2533274790395905')
+assert.deepEqual(await load({...bed,skin:'a'.repeat(64)}),{skin:'a'.repeat(64)})
+assert.deepEqual(await load({id:'12345678-1234-3000-b000-000000000001'}),{skin:null})
+assert.equal(requests,0)
+assert.deepEqual(await load(bed),{skin:texture})
+assert.deepEqual(await load(bed),{skin:texture})
+assert.deepEqual(await load(online),{skin:texture})
+assert.equal(requests,2)
+cache.clear()
+javaUrl='https://evil.example/'+texture
+assert.deepEqual(await load(online),{skin:null})
+cache.clear()
+globalThis.fetch=async()=>{throw Error('timeout')}
+assert.deepEqual(await load(bed),{skin:null})
+globalThis.fetch=originalFetch
+console.log('Skin OK: server priority, offline UUIDs, Floodgate, Mojang, validation, cache and failures')

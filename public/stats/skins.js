@@ -23,13 +23,41 @@ function texture(rows,pal,shade){
  rows.forEach((r,y)=>[...r].forEach((v,x)=>{c.fillStyle=pal[v]||pal.k;c.fillRect(x,y,1,1)}));
  c.fillStyle='rgba(0,0,0,'+shade+')';c.fillRect(0,0,cv.width,cv.height);return cv;
 }
+// One request per player for the podium, rows, profile, and account icon.
+const lookups=new Map();
+async function resolveTexture(p){
+ if(p.texture || !p.skinLookup)return p.texture;
+ const saved=lookups.get(p.name);
+ if(saved && saved.until>Date.now())return saved.promise;
+ const url=new URL(STORE.statsUrl,location.href);
+ url.searchParams.set('view','smp');
+ url.searchParams.set('skin',p.name);
+ const controller=new AbortController();
+ const timeout=setTimeout(()=>controller.abort(),7500);
+ const promise=fetch(url,{credentials:'omit',signal:controller.signal})
+  .then(r=>r.ok?r.json():null).then(data=>data?.skin)
+  .catch(()=>null).finally(()=>clearTimeout(timeout));
+ if(lookups.size>=100)lookups.delete(lookups.keys().next().value);
+ lookups.set(p.name,{promise,until:Date.now()+120000});
+ return promise;
+}
+// Distinct Mawi hoodies for players with no available texture.
+function hoodie(p){
+ let seed=0;
+ for(const char of p.name)seed=(seed*31+char.codePointAt(0))>>>0;
+ const hue=seed%360;
+ return {A:'hsl('+hue+' 80% 62%)',a:'hsl('+hue+' 65% 42%)',B:'hsl('+hue+' 90% 78%)',
+   k:'hsl('+hue+' 32% 23%)',K:'hsl('+hue+' 35% 32%)',i:'hsl('+hue+' 54% 30%)',
+   H:'hsl('+(seed%42)+' 38% '+(9+(seed>>8&31))+'%)',h:'hsl('+(seed%42)+' 40% '+(17+(seed>>8&31))+'%)'};
+}
 // Standard 64x64 skin atlas. Only load texture hashes, never arbitrary URLs.
-function loadAtlas(hash,objects,refresh){
- if(!/^[a-f0-9]{32,64}$/.test(hash))return;
+async function loadAtlas(p,objects,cv,refresh){
+ const hash=await resolveTexture(p);
+ if(!cv.isConnected || typeof hash!=='string'||!/^[a-f0-9]{32,64}$/.test(hash))return;
  const img=new Image();
  img.referrerPolicy='no-referrer';
  img.onload=()=>{
-  if(img.width!==64||![32,64].includes(img.height))return;
+  if(!cv.isConnected || img.width!==64||![32,64].includes(img.height))return;
   const modern=img.height===64;
   // Head, torso, right arm/leg, left arm/leg and their outer layers.
   const coords=[[0,0,32,0],[16,16,16,32],[40,16,40,32],[0,16,0,32],
@@ -50,13 +78,14 @@ function loadAtlas(hash,objects,refresh){
     c.fillRect(0,0,width,height);
    });
   });
+  cv.dataset.skin='minecraft';
   refresh();
  };
  img.src='https://textures.minecraft.net/texture/'+hash;
 }
 function skinView(cv,p,mode,portrait=false) {
  const podium=portrait==='podium';
- const pal={F:p.skin,s:p.shade,m:'#a65e46',H:p.hair,h:p.hair2,i:p.eye,A:p.a,a:p.b,B:p.c,W:'#fffdf1',w:'#b7bfcb',k:'#323646',K:'#45495a',d:'#212333',D:'#181a26'};
+ const pal={F:p.skin,s:p.shade,m:'#a65e46',H:p.hair,h:p.hair2,i:p.eye,A:p.a,a:p.b,B:p.c,W:'#fffdf1',w:'#b7bfcb',k:'#323646',K:'#45495a',d:'#212333',D:'#181a26',...hoodie(p)};
  const full=mode===1||mode===3;
  const size=full?[38,40]:mode===2?[28,19]:[9,9];
  const context=cv.getContext('2d');const scale=portrait?12:full?16:23;cv.width=size[0]*scale;cv.height=size[1]*scale;
@@ -133,7 +162,8 @@ function skinView(cv,p,mode,portrait=false) {
     }
  }
  render();
- loadAtlas(p.texture,objects,()=>{if(cv.isConnected)render(...lastPose)});
+ cv.dataset.skin='mawi';
+ loadAtlas(p,objects,cv,()=>render(...lastPose));
  if(!mode||portrait===true)return;
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const tau=2*Math.PI;

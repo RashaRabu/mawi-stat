@@ -127,11 +127,23 @@ function ownName(u){
 const keyFor=k=>k==='time'?'seconds':k;
 const place=(p,k)=>Number.isInteger(p.places[keyFor(k)])?'#'+p.places[keyFor(k)]:'—';
 const points=n=>n.toLocaleString('id-ID',{maximumFractionDigits:1});
+const amount=n=>'$'+n.toLocaleString('id-ID',{maximumFractionDigits:20});
+function money(n){
+ if(n==null)return '—';
+ const suffix=['','K','M','B','T','Q'];
+ let value=Math.abs(n),i=0;
+ while(value>=999.995 && i<suffix.length-1){value/=1000;i++}
+ return '$'+(n<0?'-':'')+value.toLocaleString('id-ID',{maximumFractionDigits:2})+suffix[i];
+}
 function render(p){
  const stats=fields.map(row=>{
   const [key,label,tone]=row;
   let val=p[key]==null?'—':p[key].toLocaleString('id-ID');
-  if(key==='money' && p.money!=null)val='$'+val;
+  if(key==='money' && p.money!=null){
+   const short=money(p.money),exact=amount(p.money);
+   const balance=short===exact?esc(short):`<button class="balance" aria-pressed="false" title="Lihat saldo lengkap">${esc(short)}</button>`;
+   return `<div class="stat" style="--tone:${tone}"><dt>${pixel(row)+label}</dt><dd>${balance}</dd></div>`;
+  }
   if(key==='time')val=val.replace('j ',' jam ').replace(/m$/,' mnt');
   if(key==='team'&&!p.team)val='Belum ada';
   return '<div class="stat" style="--tone:'+tone+'"><dt>'+pixel(row)+label+'</dt><dd>'+esc(val)+'</dd></div>';
@@ -143,6 +155,13 @@ function render(p){
  <div class="breakdown"><div><b>Overall</b><strong>${points(p.points)} / 100</strong></div><ul>
  ${categories.slice(1).map(([k,label])=>'<li>'+art(k)+(k==='votes'?'Total vote':label)+'<b>'+place(p,k)+'</b></li>').join('')}</ul></div>
  <dl class="stats">${stats}</dl></article></section>`;
+ const balance=$('.balance');
+ if(balance)balance.onclick=()=>{
+  const expand=balance.getAttribute('aria-pressed')!=='true';
+  balance.setAttribute('aria-pressed',String(expand));
+  balance.title=expand?'Singkat saldo':'Lihat saldo lengkap';
+  balance.textContent=expand?amount(p.money):money(p.money);
+ };
  skinView($('.skin'),p,3);
  $('.example').textContent='Sinkron terakhir · '+new Date(p.updated).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})+' WIB';
 }
@@ -239,5 +258,5 @@ async function avatar(button){
   button.replaceChildren(head);skinView(head,p,0,true);
  }catch{/* Keep the account icon usable while the server is offline. */}
 }
-return {show,own,avatar,hide:()=>modal.close(),modal,accountSession,request,esc,art,categories,icon,place,keyFor,points};
+return {show,own,avatar,hide:()=>modal.close(),modal,accountSession,request,esc,art,categories,icon,place,keyFor,points,money};
 })();

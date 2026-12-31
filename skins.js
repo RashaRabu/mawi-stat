@@ -1,0 +1,45 @@
+// Resolve only identities that can be mapped without guessing a Java account by name.
+export function identity(player) {
+  const uuid=player.id.replaceAll('-','')
+  if(player.platform!=='Java' && /^0{16}[a-f0-9]{16}$/.test(uuid)) {
+    const xuid=BigInt('0x'+uuid)
+    if(xuid>0n) return {source:'geyser',id:String(xuid)}
+  }
+  if(player.platform!=='Bedrock' && uuid[12]==='4')
+    return {source:'mojang',id:uuid}
+  return null
+}
+
+async function lookup({source,id}) {
+  const url=source==='geyser'?'https://api.geysermc.org/v2/skin/'+id:
+    'https://sessionserver.mojang.com/session/minecraft/profile/'+id
+  const response=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(4000)})
+  if(!response.ok || response.status===204) return null
+  const data=await response.json()
+  if(source==='geyser') return data.texture_id // "hash" is not the Minecraft texture ID
+  const value=data.properties?.find(p=>p.name==='textures')?.value
+  if(!value || data.id!==id) return null
+  const urlString=JSON.parse(atob(value)).textures?.SKIN?.url
+  return /^https?:\/\/textures\.minecraft\.net\/texture\/([a-f0-9]{32,64})$/.exec(urlString)?.[1]
+}
+
+// Called separately so an upstream timeout never delays stats or plugin sync.
+export async function resolveSkin(origin,player) {
+  if(player.skin) return Response.json({skin:player.skin})
+  const account=identity(player)
+  if(!account) return Response.json({skin:null})
+  const key=new Request(origin+'/skin-cache/v1/'+account.source+'/'+account.id)
+  const cache=caches.default
+  const cached=await cache.match(key)
+  if(cached) return Response.json(await cached.json())
+  let skin=null
+  try {
+    const result=await lookup(account)
+    if(typeof result==='string' && /^[0-9a-f]{32,64}$/.test(result)) skin=result
+  } catch { /* An unavailable provider leaves the local avatar in place. */ }
+  const body={skin}
+  try {
+    await cache.put(key,Response.json(body,{headers:{'Cache-Control':'public, max-age='+(skin?1800:120)}}))
+  } catch { /* Cache failure must not hide a valid skin. */ }
+  return Response.json(body)
+}

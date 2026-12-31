@@ -97,3 +97,6 @@ dialog .v3 .stage{height:218px}
 @keyframes mawiEntry{from{opacity:0;transform:translateY(18px) scale(.96)}to{opacity:1;transform:none}}
 @keyframes mawiShade{from{opacity:0}to{opacity:1}}
 @keyframes mawiSkin{from{opacity:0;transform:translateX(25px)}to{opacity:1;transform:none}}
+.v3 .stat dd{max-width:100%}
+.balance{color:inherit;font:inherit;letter-spacing:inherit;text-align:left;overflow-wrap:anywhere;text-decoration:underline dotted #939393;text-underline-offset:4px}
+.balance:hover,.balance:focus-visible{color:#a3ef66}
