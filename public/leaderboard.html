@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#191919">
 <title>Leaderboard • MawiSMP</title>
 <link rel="icon" href="assets/frog.jpg">
-<link rel="stylesheet" href="stats/board.css?v=activity4">
+<link rel="stylesheet" href="stats/board.css?v=donor1">
 <link rel="stylesheet" href="navbar.css">
 </head>
 <body>
@@ -15,13 +15,15 @@
 <div id="board">
  <div class="bt"><h1>Leaderboard</h1><button id="compare">Bandingkan</button></div>
  <nav aria-label="Kategori leaderboard" id="categories"></nav>
- <section aria-labelledby="title"><div id="headingRow"><h2 id="title"></h2><select id="period" aria-label="Bulan vote" hidden></select></div><p id="description"></p>
+ <section aria-labelledby="title"><div id="headingRow"><h2 id="title"></h2><select id="period" aria-label="Periode leaderboard" hidden></select></div><p id="description"></p>
  <details id="rules" hidden><summary>Cara hitung poin</summary>
  <p>Kills, uang, shards, playtime, dan total vote masing-masing bernilai sampai 20 poin. Peringkat pertama mendapat 20 poin. Poin turun merata sampai 0 di posisi terakhir. Nilai statistik 0 selalu mendapat 0 poin.</p>
  <p>Semua pemain ikut dihitung. Nilai yang sama mendapat poin yang sama. Kalau total poin persis sama, nama diurutkan A–Z. Statistik yang belum tersedia tidak memberi poin. Overall memakai total vote.</p>
  </details>
  <p id="notice" role="status">Memuat statistik…</p>
- <div id="podium"></div></section>
+ <div id="podium"></div>
+ <aside id="support" hidden><div><b>Dukung MawiSMP</b><p>Pilih nominal donasi sendiri di Miscellaneous.</p></div>
+ <a href="./index.html#miscellaneous">Buka toko</a></aside></section>
  <div class="freshness"><span id="sync-time"></span><button id="refresh-stats">↻ Perbarui</button></div>
  <section id="standings" hidden aria-labelledby="playersTitle">
  <div class="listbar">
@@ -46,11 +48,11 @@
 <footer></footer>
 <div id="toast" role="status"></div>
 <script src="stats/transition.js"></script>
-<script src="config.js"></script>
+<script src="config.js?v=donor1"></script>
 <script src="stats/skins.js?v=activity1"></script>
 <script src="stats/card.js"></script>
-<script src="stats/profiles.js?v=activity3"></script>
-<script src="stats/board.js?v=activity4"></script>
+<script src="stats/profiles.js?v=donor1"></script>
+<script src="stats/board.js?v=donor1"></script>
 <script src="stats/click.js"></script>
 </body>
 </html>

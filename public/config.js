@@ -38,12 +38,13 @@ const STORE = {
     ranks: 'galery/ranks.webp',
     shards: 'galery/shards.webp',
     keys: 'galery/keys.webp',
+    miscellaneous: 'galery/background.webp',
     leaderboard: 'galery/leaderboard.webp'
   },
 
   // Potongan terbesar yang berlaku menang. Contoh Nike 30, ranks 20, semua 10 = 30%.
   // Angka 0 mematikan diskon. Tanggal kosong berarti tidak ada batas waktu.
-  diskon: { semua: 0, ranks: 0, shards: 0, keys: 0, mulai: '', selesai: '' },
+  diskon: { semua: 0, ranks: 0, shards: 0, keys: 0, miscellaneous: 0, mulai: '', selesai: '' },
 
   // Flash sale terpisah dari diskon di atas. Harga final, tanpa diskon tambahan.
   event: {
@@ -119,6 +120,16 @@ const STORE = {
   // Bonus = [minimal jumlah, key gratis]. Hanya ambang tertinggi yang berlaku.
   // Contoh bonus: [[5,1],[10,3]]. Biarkan [] jika belum ada bonus.
   // Harga berlaku untuk satu kelipatan. Spawner dijual per 2 key.
+  miscellaneous: [
+    {id:'map-art', nama:'Map Art', harga:10000, icon:'map', warna:'#9dde70', meta:'1 Map Art', detail:'Kirim gambar yang kamu inginkan ke admin lewat WhatsApp.'},
+    {id:'schematic', nama:'Small Schematic', harga:30000, icon:'plan', warna:'#79caff', meta:'1 schematic kecil', detail:'Diskusikan ukuran dan detail bangunan dengan admin sebelum membayar.'},
+    {id:'pickaxe-3', nama:'Pickaxe 3×3', harga:15000, icon:'pick', warna:'#60efe4', meta:'Sampai akhir season'},
+    {id:'pickaxe-5', nama:'Pickaxe 5×5', harga:30000, icon:'pick', warna:'#ba86ff', meta:'Sampai akhir season'},
+    {id:'pickaxe-8', nama:'Pickaxe 8×8', harga:50000, icon:'pick', warna:'#ffd65e', meta:'Sampai akhir season'},
+    {id:'skely', nama:'64 Skely Spawner', harga:30000, icon:'cage', warna:'#77ceff', meta:'64 Skeleton Spawner per paket'},
+    {id:'donasi-admin', nama:'Donasi Admin', harga:1, nominal:true, icon:'heart', warna:'#ffca55', meta:'Dukung tim MawiSMP', detail:'Isi nominal sendiri. Donasi tercatat setelah pembayaran dikonfirmasi admin.'}
+  ],
+
   keys: [
     { id: 'baldwin', nama: 'Baldwin', ...hargaKeyReguler, warna: '#75d9ff',
       diskon: 0, terjual: 0, foto: 'galery/webp/Key-8.webp', bonus: [] },

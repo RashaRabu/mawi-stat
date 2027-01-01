@@ -11,12 +11,13 @@ function catalog(now = Date.now()) {
   return [
     ...[...offers, ...STORE.ranks].map(p => ({...p, type:'ranks'})),
     ...STORE.shards.map(p => ({...p, type:'shards', nama:(p.jumlah+p.bonus).toLocaleString('id-ID')+' Shards'})),
+    ...STORE.miscellaneous.map(p=>({terjual:0,...p,type:'miscellaneous'})),
     ...STORE.keys.map(p => ({...p, type:'keys', nama:p.nama+' Key'}))
   ];
 }
 function discount(p, now = Date.now()) {
   const d = STORE.diskon;
-  return p.flash || p.harga == null || !available(d,now) ? 0 :
+  return p.nominal || p.flash || p.harga == null || !available(d,now) ? 0 :
     Math.min(100, Math.max(0, d.semua, d[p.type], p.diskon || 0));
 }
 function rankDiscountLabel(products, now = Date.now()) {
@@ -56,7 +57,7 @@ function rankRewards(p, from) {
     .filter(([,amount])=>amount>0);
 }
 function quote(p, qty=quantityStep(p), from='', now=Date.now()) {
-  if(!Number.isInteger(qty) || qty<1 || qty>999 || (p.type==='ranks' && qty!==1)) throw Error('Jumlah tidak valid');
+  if(!Number.isInteger(qty) || qty<1 || qty>(p.nominal?999999999:999) || (p.type==='ranks' && qty!==1)) throw Error('Jumlah tidak valid');
   let base = p.harga*qty, bonus = 0;
   if(from) {
     // Pesanan lama tidak boleh berubah menjadi pembelian baru dengan harga penuh.

@@ -277,3 +277,17 @@ nav b{font-size:.8rem;top:3px;right:5px;min-width:19px}
 #order .retry-rank{margin-right:14px;font-size:.8rem;white-space:nowrap}
 #order .editions{grid-template-columns:1fr 1fr;margin-top:12px}
 #order .btn:disabled{background:#393f44;color:#b8c2cb;cursor:default}
+
+.category[href="#miscellaneous"]{grid-column:1/-1;aspect-ratio:3.65}
+.category[href="#miscellaneous"] .caption{margin-inline:3%}
+.product.donation{grid-column:1/-1;background:radial-gradient(ellipse at top,#49351c,transparent 68%),#23201e;border:1px solid #a08044}
+.donation .art{width:115px;background:transparent;margin:0 auto 8px}
+.donation .ribbons:empty{display:none}
+.donation .price{color:#ffda89}
+.donate-btn{padding-inline:22px}
+#order label>input[name=qty]{display:block;width:100%;margin-top:10px;padding:12px;border:1px solid #ad8547;border-radius:8px;background:#171715;color:#fff;font:inherit}
+@media(max-width:680px){
+ .category[href="#miscellaneous"]{aspect-ratio:16/9}
+ .category[href="#miscellaneous"] .caption{margin-inline:5.7%}
+ .heading h1{font-size:clamp(1.6rem,7.4vw,2.5rem)}
+}

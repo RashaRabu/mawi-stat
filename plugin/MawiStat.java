@@ -67,6 +67,7 @@ public final class MawiStat extends JavaPlugin implements Listener, ScanPlan.Rea
             mysql=new Outbox(root.resolve("mysql-queue.json"),store,playtime,retry,getLogger());
         }
         String endpoint=cfg.getString("endpoint","");
+        getCommand("mawidonate").setExecutor(new DonationCommand(this,endpoint,cfg.getString("api-key","")));
         if(!endpoint.isBlank()) {
             try {
                 var savedSkin=tokens.containsKey("skin")?SavedSkins.connect():null;

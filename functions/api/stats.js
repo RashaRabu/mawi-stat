@@ -1,3 +1,4 @@
+import {administer,loadDonations,donorBoard,supporter} from '../../donations.js'
 import {careerOps,loadCareers} from '../../activity.js'
 import {identity,resolveSkin,platformFor} from '../../skins.js'
 const fields = ['id','name','updated','kills','deaths','seconds','rank','team','money','shards','spawners']
@@ -22,6 +23,7 @@ function valid(p) {
 async function sync(request,env) {
   if (!env.SYNC_KEY || env.SYNC_KEY.length<32 || request.headers.get('Authorization')!=='Bearer '+env.SYNC_KEY)
     return new Response(null,{status:401})
+  if(new URL(request.url).searchParams.get('view')==='donations')return administer(request,env.DB)
   const data = await request.json().catch(()=>null)
   if(!Array.isArray(data) || !data.length || data.length>40 || !data.every(valid))
     return new Response(null,{status:400})
@@ -109,12 +111,16 @@ async function trackDay(db,rows,day,write) {
 // Store indices so all boards share a single copy of every profile.
 async function snapshot(origin,env,warmOnly=false) {
   const day=wibDay()
-  const key=new Request(origin+'/api/stats?ranked=v8-'+day)
+  const key=new Request(origin+'/_internal/standings-v9-'+day)
   const cache=caches.default
   const hit=await cache.match(key)
   if(hit && (!warmOnly || hit.headers.has('X-Baseline'))) return warmOnly ? null : hit.json()
   const rows=(await env.DB.prepare('SELECT p.*, e.platform, e.skin, e.votes, e.months FROM players p LEFT JOIN player_extra e ON p.id=e.id').all()).results
   const data=rank(rows)
+  try { data.donors=await loadDonations(env.DB) }
+  catch(error) {
+    if(!/no such table: (donations|donor_settings)/i.test(error.message))console.warn('Donations unavailable')
+  }
   data.updated=rows.reduce((latest,p)=>Math.max(latest,p.updated),0)
   try { await loadCareers(env.DB,rows) }
   catch(error) {
@@ -141,15 +147,15 @@ function race(list,index,value,position){
   return {name:p.name,position:position(p),score,updated:p.updated,
     target:i<0?null:{name:list[i].name,score:value(list[i]),position:position(list[i])}}
 }
-function shopView({rows,boards,since,updated},q,origin) {
+function shopView({rows,boards,since,updated,donors={}},q,origin) {
   const error=(status,message)=>Response.json({error:message},{status})
   const by=q.get('by')||'overall'
   const month=q.get('month')
-  if(month && (!monthPattern.test(month)||by!=='votes'))return error(400,'Bulan tidak valid')
+  if(month && (!monthPattern.test(month)||!['votes','donors'].includes(by)))return error(400,'Bulan tidak valid')
   const me=(q.get('me')||'').trim().toLowerCase()
   const own=me?rows.filter(p=>p.name.toLowerCase()===me):[]
   const publicRow=p=>({
-    firstJoin:p.firstJoin,streak:p.streak,bestStreak:p.bestStreak,
+    donor:supporter(donors[p.id]),firstJoin:p.firstJoin,streak:p.streak,bestStreak:p.bestStreak,
     name:p.name,rank:p.rank,team:p.team,platform:platformFor(p),skin:p.skin,updated:p.updated,
     skinLookup:!p.skin && !!identity(p),
     money:p.money,shards:p.shards,kills:p.kills,deaths:p.deaths,seconds:p.seconds,
@@ -185,6 +191,14 @@ function shopView({rows,boards,since,updated},q,origin) {
   const limit=by==='votes'?10:25
   const offset=(page-1)*limit
   const matches=name=>name.toLowerCase().includes(filter)
+  if(by==='donors'){
+    const {months,list}=donorBoard(rows,donors,month,wibDay().slice(0,7))
+    const self=own.length===1 && list.find(item=>item.p===own[0])
+    const mine=self?{name:self.p.name,position:self.position,score:self.donation,updated:self.p.updated}:null
+    const result=list.filter(item=>matches(item.p.name))
+    return Response.json({by,page,months,updated,mine,total:result.length,
+      players:result.slice(offset,offset+limit).map(({p,position,donation})=>({...publicRow(p),position,donation}))})
+  }
   if(by==='teams'){
     // Group everyone in the snapshot before limiting the leaderboard.
     const teams=new Map()
@@ -243,7 +257,7 @@ export async function onRequest(context) {
 async function handle({request,env,waitUntil}) {
   if(request.method==='POST') {
     const result=await sync(request,env)
-    if(result.ok) waitUntil(snapshot(new URL(request.url).origin,env,true))
+    if(result.status===204) waitUntil(snapshot(new URL(request.url).origin,env,true))
     return result
   }
   if(request.method!=='GET') return new Response(null,{status:405})
@@ -262,7 +276,7 @@ async function handle({request,env,waitUntil}) {
       {headers:{'Cache-Control':'no-store'}})
   }
   const key=q.get('by')||'overall'
-  if(!(key==='teams' && q.get('view')==='smp') && ![...stats,'overall'].includes(key)) return new Response(null,{status:400})
+  if(!(['teams','donors'].includes(key) && q.get('view')==='smp') && ![...stats,'overall'].includes(key)) return new Response(null,{status:400})
   const data=await snapshot(url.origin,env)
   if(q.get('view')==='smp')return shopView(data,q,url.origin)
   const {rows,boards}=data

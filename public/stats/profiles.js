@@ -63,14 +63,16 @@ const categories=[
  ['time','Playtime','Top Playtime','Pemain dengan total waktu bermain terlama.'],
  ['votes','Vote','Top Voter',''],
  ['kd','K/D','Top K/D','Kill dibagi death. Kalau belum pernah mati, K/D sama dengan jumlah kill.'],
- ['teams','Team','Top Team','Total poin Overall semua anggota yang tersinkron. Jika seri, total kill menentukan urutan.']
+ ['teams','Team','Top Team','Total poin Overall semua anggota yang tersinkron. Jika seri, total kill menentukan urutan.'],
+ ['donors','Top Donatur','Top Donatur','Pembelian dan donasi yang sudah dikonfirmasi admin. Gift dihitung untuk pembeli.']
 ];
 tiles.overall=['.dddddddd.','ddwaaaaabd','dawaaaabbd','dbwaaabbad','.ddaaabdd.','...dabd...','....ab....','...daab...','..daaaabd.','..ddddddd.'];
-const art=key=>pixel(key==='overall'?['overall','Overall','','#ffe365','#da8c25']:fields.find(f=>f[0]===(key==='teams'?'team':key)));
+tiles.donors=['..........','....aa....','a..awwa..a','wa.awwa.aw','waaabbaaaa','bbaabbaabb','.baaaaaab.','.bbbbbbbb.','.awaaaaaa.','..........'];
+const art=key=>pixel(key==='donors'?['donors','Donatur','','#ffda72','#bc7119']:key==='overall'?['overall','Overall','','#ffe365','#da8c25']:fields.find(f=>f[0]===(key==='teams'?'team':key)));
 const host=document.createElement('mawi-profile');
 document.body.append(host);
 const root=host.attachShadow({mode:'open'});
-root.innerHTML=`<link rel="stylesheet" href="stats/profile.css?v=activity3">
+root.innerHTML=`<link rel="stylesheet" href="stats/profile.css?v=donor1">
 <dialog id="profile" aria-label="Profil pemain">
  <div class="profile-tools">
   <form id="player-search" role="search" autocomplete="off">
@@ -270,6 +272,7 @@ function render(p){
  <canvas tabindex="0" role="button" title="Ketuk untuk selebrasi · Geser untuk memutar" aria-label="Skin ${esc(p.name)}. Ketuk atau tekan Enter untuk selebrasi." class="skin"></canvas>
  <button class="turn" aria-label="Putar skin">${icon('spin')}</button></div>
  <div class="identity"><h3>${esc(p.name)}</h3><div class="meta"><span class="rank">${icon('rank')}${esc(p.rank)}</span><strong class="honor">${title}</strong></div>
+ ${p.donor?'<div class="patron">'+art('donors')+esc(p.donor.badge)+'</div>':''}
  <div class="personality"><b>${style}</b> · ${reason}</div></div>
  <div class="profile-actions"><button class="versus">Bandingkan</button><button class="card-btn">Player Card</button></div>
  <div class="card-export"></div>
