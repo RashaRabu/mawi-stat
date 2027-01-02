@@ -24,6 +24,7 @@ public final class MawiStat extends JavaPlugin implements Listener, ScanPlan.Rea
     private Player reading;
     private NamespacedKey streakKey,bestKey;
     private Outbox mysql,web;
+    private TopDonors topDonors;
 
     public void onEnable() {
         saveDefaultConfig();
@@ -74,6 +75,8 @@ public final class MawiStat extends JavaPlugin implements Listener, ScanPlan.Rea
                 if(tokens.containsKey("skin")) getLogger().info("SkinsRestorer: PlaceholderAPI"+
                     (savedSkin!=null?" + PlayerStorage":""));
                 web=new Outbox(root.resolve("api-queue.json"),sink,playtime,retry,getLogger());
+                topDonors=new TopDonors(this,endpoint,cfg.getString("api-key",""));
+                topDonors.publish(null);
             } catch(IllegalArgumentException e) { getLogger().warning("API nonaktif. Cek endpoint HTTPS dan api-key."); }
         }
         getServer().getPluginManager().registerEvents(this,this);
@@ -206,6 +209,10 @@ public final class MawiStat extends JavaPlugin implements Listener, ScanPlan.Rea
         String action=args.length==0?"status":args[0].toLowerCase(Locale.ROOT);
         String message;
         switch(action) {
+            case "topdonatur" -> {
+                if(topDonors==null) message="API belum aktif. Cek endpoint dan api-key MawiStat.";
+                else { topDonors.publish(sender); return true; }
+            }
             case "perf" -> {
                 if(args.length==2 && args[1].equalsIgnoreCase("reset")) {
                     scan.resetTimings();
@@ -230,7 +237,7 @@ public final class MawiStat extends JavaPlugin implements Listener, ScanPlan.Rea
                 if(action.equals("resume")) { paused=false; schedule(false); }
                 if(action.equals("sync")) schedule(true);
                 message="MySQL "+status(mysql)+" | API "+status(web)+" | scan "+(paused?"PAUSED":scan.size())+
-                    " | check <nama> / sync / status / perf / pause / resume";
+                    " | check <nama> / sync / status / perf / pause / resume / topdonatur";
             }
         }
         ((net.kyori.adventure.audience.Audience)sender).sendMessage(net.kyori.adventure.text.Component.text(message));

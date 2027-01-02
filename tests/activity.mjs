@@ -58,16 +58,18 @@ const groups=['nike','Dior','rolex','gucci','MAWI','custom','§6Mawilodon',' Dom
 const members=groups.map((rank,i)=>({...a,id:crypto.randomUUID(),name:'Member'+String(i).padStart(2,'0'),rank,updated:time+10}))
 assert.equal(await call('',members),204)
 const directory=await call('by=donors')
-assert.equal(directory.total,8)
-assert.deepEqual(directory.counts,{nike:1,dior:1,rolex:1,gucci:1,mawi:1,custom:3})
-assert.deepEqual(directory.players.map(p=>p.name),members.slice(0,8).map(p=>p.name))
+assert.equal(directory.total,9)
+assert.deepEqual(directory.counts,{custom:3,mawi:1,gucci:1,rolex:1,dior:1,nike:1,crocs:1})
+assert.deepEqual(directory.players.map(p=>p.name),[5,6,7,4,3,2,1,0,10].map(i=>members[i].name))
 for(const p of directory.players){
   for(const key of ['donation','donor','id','position'])assert.equal(key in p,false)
 }
 assert.equal((await call('by=donors&tier=custom&q=member07')).players[0].supporterRank,'custom')
 assert.equal((await call('by=donors&tier=nike&q=member07')).total,0)
 assert.equal(await call('',[{...members[0],rank:'crocs',updated:time+11}]),204)
-assert.equal((await call('by=donors')).total,7)
+assert.equal((await call('by=donors&tier=crocs')).total,2)
+assert.equal((await call('by=donors&tier=nike')).total,0)
+assert.equal((await call('by=donors')).total,9)
 console.log('Supporter directory, custom groups, filters and rank changes passed')
 db.close()
 Date.now=clock

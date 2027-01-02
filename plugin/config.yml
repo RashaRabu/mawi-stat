@@ -25,3 +25,11 @@ votes: ''        # %VotingPlugin_Total_AllTime%
 monthlyVotes: '' # %VotingPlugin_Total_Monthly%
 # Dipakai jika Floodgate API tidak terpasang di backend. Contoh '.'.
 bedrock-prefix: ''
+
+# Urutkan nickname sesuai posisi. Pakai nama lengkap termasuk awalan Bedrock.
+# Contoh pengganti baris terakhir
+# top-donatur:
+#   - "NamaJava"
+#   - ".NamaBedrock"
+# Setelah menyimpan, jalankan /mawistat topdonatur. [] mengosongkan daftar.
+top-donatur: []

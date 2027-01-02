@@ -20,3 +20,8 @@ CREATE TABLE IF NOT EXISTS rank_start (
 CREATE TABLE IF NOT EXISTS player_career (
  id TEXT PRIMARY KEY, first_join INTEGER, streak INTEGER, best INTEGER
 );
+
+-- Ordered public display names configured by the server administrator.
+CREATE TABLE IF NOT EXISTS top_donors (
+  id INTEGER PRIMARY KEY CHECK (id=1), names TEXT NOT NULL
+);

@@ -64,11 +64,14 @@ const categories=[
  ['votes','Vote','Top Voter',''],
  ['kd','K/D','Top K/D','Kill dibagi death. Kalau belum pernah mati, K/D sama dengan jumlah kill.'],
  ['teams','Team','Top Team','Total poin Overall semua anggota yang tersinkron. Jika seri, total kill menentukan urutan.'],
- ['donors','Orang Have','Orang Have','Pemain dengan rank Nike ke atas. Geser skin untuk memutar, ketuk kartu untuk melihat profil.']
+ ['donors','Orang Have','Orang Have','Pemain dengan rank Crocs sampai Custom. Geser skin untuk memutar, ketuk kartu untuk melihat profil.'],
+ ['top-donatur','Top Donatur','Top Donatur','Terima kasih sudah mendukung MawiSMP!']
 ];
 tiles.overall=['.dddddddd.','ddwaaaaabd','dawaaaabbd','dbwaaabbad','.ddaaabdd.','...dabd...','....ab....','...daab...','..daaaabd.','..ddddddd.'];
 tiles.donors=['..........','....aa....','a..awwa..a','wa.awwa.aw','waaabbaaaa','bbaabbaabb','.baaaaaab.','.bbbbbbbb.','.awaaaaaa.','..........'];
-const art=key=>pixel(key==='donors'?['donors','Orang Have','','#ffda72','#bc7119']:key==='overall'?['overall','Overall','','#ffe365','#da8c25']:fields.find(f=>f[0]===(key==='teams'?'team':key)));
+tiles['top-donatur']=tiles.donors;
+tiles.donors=['..dd..dd..','.dawdawbd.','dawaaaaabd','daaaaaaabd','daaaaaabbd','.daaabbbd.','..daabbd..','...dabd...','....dd....','..........'];
+const art=key=>pixel(key==='top-donatur'?['top-donatur','Top Donatur','','#ffda72','#bc7119']:key==='donors'?['donors','Orang Have','','#ffda72','#bc7119']:key==='overall'?['overall','Overall','','#ffe365','#da8c25']:fields.find(f=>f[0]===(key==='teams'?'team':key)));
 const host=document.createElement('mawi-profile');
 document.body.append(host);
 const root=host.attachShadow({mode:'open'});

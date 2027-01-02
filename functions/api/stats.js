@@ -23,6 +23,14 @@ async function sync(request,env) {
   if (!env.SYNC_KEY || env.SYNC_KEY.length<32 || request.headers.get('Authorization')!=='Bearer '+env.SYNC_KEY)
     return new Response(null,{status:401})
   const data = await request.json().catch(()=>null)
+  if(new URL(request.url).searchParams.get('view')==='top-donatur'){
+    if(!Array.isArray(data)||data.some(n=>typeof n!=='string'||!n.trim()||n.length>64||/[\x00-\x1f§]/.test(n)))
+      return new Response(null,{status:400})
+    const names=data.map(n=>n.trim().toLowerCase())
+    if(new Set(names).size!==names.length)return new Response(null,{status:400})
+    await env.DB.batch([env.DB.prepare('INSERT OR REPLACE INTO top_donors(id,names) VALUES(1,?)').bind(JSON.stringify(names))])
+    return new Response(null,{status:204})
+  }
   if(!Array.isArray(data) || !data.length || data.length>40 || !data.every(valid))
     return new Response(null,{status:400})
   const changes=fields.slice(1).map(k=>k+'=coalesce(excluded.'+k+',players.'+k+')')
@@ -142,14 +150,31 @@ function race(list,index,value,position){
     target:i<0?null:{name:list[i].name,score:value(list[i]),position:position(list[i])}}
 }
 // Membership follows the last primary group synced by LuckPerms, independent of payments.
-const supporterRanks=['nike','dior','rolex','gucci','mawi','custom']
+const supporterRanks=['custom','mawi','gucci','rolex','dior','nike','crocs']
 const customGroups=new Set(['mawilodon','dominus'])
 function supporterRank(player){
   const group=(player.rank||'').replace(/§[0-9a-fklmnorx]/gi,'').trim().toLowerCase()
   if(customGroups.has(group))return 'custom'
   return supporterRanks.includes(group)?group:null
 }
-function shopView({rows,boards,since,updated},q,origin) {
+async function topDonors(db,rows){
+  let names
+  try{
+    const result=await db.prepare('SELECT names FROM top_donors WHERE id=1').all()
+    names=JSON.parse(result.results[0]?.names||'[]')
+  }catch(error){
+    if(/no such table: top_donors/i.test(error.message))return []
+    throw error
+  }
+  // A name that matches several UUIDs must never link to a random account.
+  const index=new Map()
+  for(const p of rows){
+    const key=p.name.toLowerCase()
+    index.set(key,index.has(key)?null:p)
+  }
+  return names.map(name=>index.get(name)).filter(Boolean)
+}
+async function shopView({rows,boards,since,updated},q,origin,db) {
   const error=(status,message)=>Response.json({error:message},{status})
   const by=q.get('by')||'overall'
   const month=q.get('month')
@@ -193,6 +218,13 @@ function shopView({rows,boards,since,updated},q,origin) {
   const limit=by==='votes'?10:25
   const offset=(page-1)*limit
   const matches=name=>name.toLowerCase().includes(filter)
+  if(by==='top-donatur'){
+    const selected=await topDonors(db,rows)
+    const list=selected.map((p,i)=>({p,position:i+1})).filter(({p})=>matches(p.name))
+    return Response.json({by,page,updated,total:list.length,
+      players:list.slice(offset,offset+limit).map(({p,position})=>({...publicRow(p),position}))
+    },{headers:{'Cache-Control':'no-store'}})
+  }
   if(by==='donors'){
     const tier=(q.get('tier')||'').toLowerCase()
     if(tier&&!supporterRanks.includes(tier))return error(400,'Rank tidak valid')
@@ -286,9 +318,9 @@ async function handle({request,env,waitUntil}) {
       {headers:{'Cache-Control':'no-store'}})
   }
   const key=q.get('by')||'overall'
-  if(!(['teams','donors'].includes(key) && q.get('view')==='smp') && ![...stats,'overall'].includes(key)) return new Response(null,{status:400})
+  if(!(['teams','donors','top-donatur'].includes(key) && q.get('view')==='smp') && ![...stats,'overall'].includes(key)) return new Response(null,{status:400})
   const data=await snapshot(url.origin,env)
-  if(q.get('view')==='smp')return shopView(data,q,url.origin)
+  if(q.get('view')==='smp')return shopView(data,q,url.origin,env.DB)
   const {rows,boards}=data
   if(q.has('player')) {
     const term=q.get('player').toLowerCase()
