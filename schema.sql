@@ -20,13 +20,3 @@ CREATE TABLE IF NOT EXISTS rank_start (
 CREATE TABLE IF NOT EXISTS player_career (
  id TEXT PRIMARY KEY, first_join INTEGER, streak INTEGER, best INTEGER
 );
-
--- Private payment ledger. Amounts are signed whole rupiah, month is WIB.
-CREATE TABLE IF NOT EXISTS donations (
-  ref TEXT PRIMARY KEY, player_id TEXT NOT NULL, amount INTEGER NOT NULL,
-  month TEXT NOT NULL, created INTEGER NOT NULL, actor TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS donation_player ON donations(player_id,created);
-CREATE TABLE IF NOT EXISTS donor_settings (
-  player_id TEXT PRIMARY KEY, show_amount INTEGER NOT NULL DEFAULT 0
-);

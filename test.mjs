@@ -192,5 +192,3 @@ globalThis.fetch=originalFetch
 console.log('Skin OK: server priority, offline UUIDs, Floodgate, Mojang, validation, cache and failures')
 
 await import('./tests/activity.mjs')
-
-await import('./tests/donations.mjs')

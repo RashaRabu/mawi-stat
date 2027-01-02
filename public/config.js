@@ -127,7 +127,7 @@ const STORE = {
     {id:'pickaxe-5', nama:'Pickaxe 5×5', harga:30000, icon:'pick', warna:'#ba86ff', meta:'Sampai akhir season'},
     {id:'pickaxe-8', nama:'Pickaxe 8×8', harga:50000, icon:'pick', warna:'#ffd65e', meta:'Sampai akhir season'},
     {id:'skely', nama:'64 Skely Spawner', harga:30000, icon:'cage', warna:'#77ceff', meta:'64 Skeleton Spawner per paket'},
-    {id:'donasi-admin', nama:'Donasi Admin', harga:1, nominal:true, icon:'heart', warna:'#ffca55', meta:'Dukung tim MawiSMP', detail:'Isi nominal sendiri. Donasi tercatat setelah pembayaran dikonfirmasi admin.'}
+    {id:'donasi-admin', nama:'Donasi Admin', harga:1, nominal:true, icon:'heart', warna:'#ffca55', meta:'Dukung tim MawiSMP', detail:'Isi nominal sendiri. Konfirmasi pembayaran lewat WhatsApp.'}
   ],
 
   keys: [

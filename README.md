@@ -1,6 +1,6 @@
 # MawiStat
 
-**Versi 0.3.6** — [Panduan pemasangan toko, profil dan leaderboard MawiSMP](PASANG.md). Website ada di `public/`. Gunakan `/api/stats?view=smp&by=overall` untuk skor lima kategori dan `/api/stats?view=smp&search=nama` untuk pencarian. Jalankan schema.sql terbaru sebelum memasang API, termasuk saat upgrade. Penjelasan di bawah tentang skor 0–10000 hanya berlaku untuk API lama tanpa view.
+**Versi 0.3.7** — [Panduan pemasangan toko, profil dan leaderboard MawiSMP](PASANG.md). Website ada di `public/`. Gunakan `/api/stats?view=smp&by=overall` untuk skor lima kategori dan `/api/stats?view=smp&search=nama` untuk pencarian. Jalankan schema.sql terbaru sebelum memasang API, termasuk saat upgrade. Penjelasan di bawah tentang skor 0–10000 hanya berlaku untuk API lama tanpa view.
 
 [![Build MawiStat](https://github.com/RashaRabu/mawi-stat/actions/workflows/build.yml/badge.svg)](https://github.com/RashaRabu/mawi-stat/actions/workflows/build.yml)
 
@@ -8,17 +8,17 @@ Plugin statistik **MawiSMP** untuk menyimpan data pemain ke MySQL dan menyediaka
 
 **[Unduh MawiStat.jar](https://github.com/RashaRabu/mawi-stat/raw/refs/heads/main/MawiStat.jar)** · [Source plugin](plugin/) · [Contoh konfigurasi](plugin/config.yml) · [API ranking](functions/api/stats.js)
 
-> **Versi uji 0.3.6** dikompilasi dengan Paper API 1.20.4. Kompatibilitas dengan Leaf 26.2 dan MySQL panel masih perlu diuji di server.
+> **Versi uji 0.3.7** dikompilasi dengan Paper API 1.20.4. Kompatibilitas dengan Leaf 26.2 dan MySQL panel masih perlu diuji di server.
 
-## Top Donatur
+## Orang Have
 
-[Petunjuk pembayaran WA dan command admin](DONATUR.md). Gunakan `/mawidonate` setelah dana masuk.
+Tab `/leaderboard#donors` memakai grup utama LuckPerms yang terakhir tersinkron. Nike, Dior, Rolex, Gucci, Mawi dan Custom dikelompokkan per rank dengan nama A–Z. Grup mawilodon dan dominus masuk filter Custom. Untuk grup Custom baru, tambahkan namanya ke `customGroups` di `functions/api/stats.js`. API `/api/stats?view=smp&by=donors` mendukung pencarian `q`, filter `tier` dan halaman `page`. Plugin statistik lama tetap bisa dipakai.
 
 ## Aktivitas dan riwayat
 
 Worker membuat tabel baru pada sinkronisasi resmi berikutnya. Jika memakai Pages, jalankan kembali seluruh `schema.sql` tanpa menghapus tabel. Data kalender disimpan di D1. Plugin lama tetap bisa mengirim statistik dasar.
 
-- Pasang JAR 0.3.6 untuk First Join, streak aktif dan rekor streak. Pertahankan config.yml dan folder data. First Join berasal dari data pemain Paper. Streak mulai dihitung saat versi ini dipasang, tersimpan di data pemain, bertambah ketika membunuh pemain lain dan kembali nol setiap mati. Keluar dari server tidak memutus streak. Scan tambahan masuk antrean sekitar lima detik setelah join.
+- Pasang JAR 0.3.7 untuk First Join, streak aktif dan rekor streak. Pertahankan config.yml dan folder data. First Join berasal dari data pemain Paper. Streak mulai dihitung saat versi ini dipasang, tersimpan di data pemain, bertambah ketika membunuh pemain lain dan kembali nol setiap mati. Keluar dari server tidak memutus streak. Scan tambahan masuk antrean sekitar lima detik setelah join.
 - Daftar SMP menyertakan waktu sinkronisasi terbaru di `updated`. `me=NamaPlayer` menampilkan posisi, nilai dan target untuk data publik, termasuk di luar halaman pertama. Uji lokal dengan `node test.mjs`.
 
 ## Cek TPS di Leaf

@@ -292,6 +292,11 @@ function skinView(cv,p,mode,portrait=false) {
  };
  cv.onlostpointercapture=()=>{pointer=null};
  cv.onpointercancel=()=>{pointer=null;dragged=true};
+ // A tap opens the profile through the enclosing button. A drag only rotates.
+ if(portrait==='directory'){
+   cv.onclick=e=>{if(dragged&&e.detail!==0)e.stopPropagation();dragged=false};
+   return;
+ }
  cv.onclick=e=>{if(!dragged||e.detail===0)celebrate();dragged=false};
  cv.onkeydown=e=>{
    if(e.key==='Enter'||e.key===' '){e.preventDefault();if(!e.repeat)celebrate()}

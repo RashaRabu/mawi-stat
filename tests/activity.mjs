@@ -53,5 +53,21 @@ const late={...b,id:crypto.randomUUID(),name:'Late',updated:time,shards:null}
 assert.equal(await call('',[late]),204)
 for(const [i,n] of [20000,20100].entries())assert.equal(await call('',[{...late,updated:time+i+1,shards:n}]),204)
 assert.equal((await call('player=Late')).shards,20100)
+// The directory uses primary groups, including the server's two custom groups.
+const groups=['nike','Dior','rolex','gucci','MAWI','custom','§6Mawilodon',' Dominus ','default','casio','crocs','voter','owner','helper','media',null]
+const members=groups.map((rank,i)=>({...a,id:crypto.randomUUID(),name:'Member'+String(i).padStart(2,'0'),rank,updated:time+10}))
+assert.equal(await call('',members),204)
+const directory=await call('by=donors')
+assert.equal(directory.total,8)
+assert.deepEqual(directory.counts,{nike:1,dior:1,rolex:1,gucci:1,mawi:1,custom:3})
+assert.deepEqual(directory.players.map(p=>p.name),members.slice(0,8).map(p=>p.name))
+for(const p of directory.players){
+  for(const key of ['donation','donor','id','position'])assert.equal(key in p,false)
+}
+assert.equal((await call('by=donors&tier=custom&q=member07')).players[0].supporterRank,'custom')
+assert.equal((await call('by=donors&tier=nike&q=member07')).total,0)
+assert.equal(await call('',[{...members[0],rank:'crocs',updated:time+11}]),204)
+assert.equal((await call('by=donors')).total,7)
+console.log('Supporter directory, custom groups, filters and rank changes passed')
 db.close()
 Date.now=clock

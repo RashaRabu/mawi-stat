@@ -64,15 +64,15 @@ const categories=[
  ['votes','Vote','Top Voter',''],
  ['kd','K/D','Top K/D','Kill dibagi death. Kalau belum pernah mati, K/D sama dengan jumlah kill.'],
  ['teams','Team','Top Team','Total poin Overall semua anggota yang tersinkron. Jika seri, total kill menentukan urutan.'],
- ['donors','Top Donatur','Top Donatur','Pembelian dan donasi yang sudah dikonfirmasi admin. Gift dihitung untuk pembeli.']
+ ['donors','Orang Have','Orang Have','Pemain dengan rank Nike ke atas. Geser skin untuk memutar, ketuk kartu untuk melihat profil.']
 ];
 tiles.overall=['.dddddddd.','ddwaaaaabd','dawaaaabbd','dbwaaabbad','.ddaaabdd.','...dabd...','....ab....','...daab...','..daaaabd.','..ddddddd.'];
 tiles.donors=['..........','....aa....','a..awwa..a','wa.awwa.aw','waaabbaaaa','bbaabbaabb','.baaaaaab.','.bbbbbbbb.','.awaaaaaa.','..........'];
-const art=key=>pixel(key==='donors'?['donors','Donatur','','#ffda72','#bc7119']:key==='overall'?['overall','Overall','','#ffe365','#da8c25']:fields.find(f=>f[0]===(key==='teams'?'team':key)));
+const art=key=>pixel(key==='donors'?['donors','Orang Have','','#ffda72','#bc7119']:key==='overall'?['overall','Overall','','#ffe365','#da8c25']:fields.find(f=>f[0]===(key==='teams'?'team':key)));
 const host=document.createElement('mawi-profile');
 document.body.append(host);
 const root=host.attachShadow({mode:'open'});
-root.innerHTML=`<link rel="stylesheet" href="stats/profile.css?v=donor1">
+root.innerHTML=`<link rel="stylesheet" href="stats/profile.css?v=people1">
 <dialog id="profile" aria-label="Profil pemain">
  <div class="profile-tools">
   <form id="player-search" role="search" autocomplete="off">
@@ -95,6 +95,7 @@ const rankColors=new Map([['casio','#89c4ff'],['voter','#ffc85b'],['media','#ff9
 for(const {id,warna} of STORE.ranks){
  if(/^#[a-f0-9]{6}$/i.test(warna))rankColors.set(id,warna);
 }
+for(const id of ['mawilodon','dominus'])rankColors.set(id,rankColors.get('custom'));
 const clean=s=>String(s??'').replace(/§[0-9a-fklmnorx]/gi,'').trim();
 function player(row){
  if(!row || typeof row.name!=='string'||!Number.isFinite(row.points)||!row.places)
@@ -272,7 +273,6 @@ function render(p){
  <canvas tabindex="0" role="button" title="Ketuk untuk selebrasi · Geser untuk memutar" aria-label="Skin ${esc(p.name)}. Ketuk atau tekan Enter untuk selebrasi." class="skin"></canvas>
  <button class="turn" aria-label="Putar skin">${icon('spin')}</button></div>
  <div class="identity"><h3>${esc(p.name)}</h3><div class="meta"><span class="rank">${icon('rank')}${esc(p.rank)}</span><strong class="honor">${title}</strong></div>
- ${p.donor?'<div class="patron">'+art('donors')+esc(p.donor.badge)+'</div>':''}
  <div class="personality"><b>${style}</b> · ${reason}</div></div>
  <div class="profile-actions"><button class="versus">Bandingkan</button><button class="card-btn">Player Card</button></div>
  <div class="card-export"></div>

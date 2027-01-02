@@ -487,7 +487,7 @@ function orderForm(p,mode) {
       ${p.bonus.map(([n,b])=>`<p>Mulai ${n} key, bonus ${b} key</p>`).join('')}`:''}
     ${p.nominal?`<label>Nominal donasi (Rp)
       <input name="qty" type="number" min="1" step="1" max="999999999" inputmode="numeric" value="${cart.find(c=>c.id===p.id)?.qty??''}" placeholder="Contoh 25000" required></label>
-      <p class="hint">Donasi masuk ke Top Donatur setelah admin mengonfirmasi pembayaran.</p>`:p.type!=='ranks'?stepper(p):''}<div id="quote"></div>
+      <p class="hint">Tentukan nominal sendiri, lalu konfirmasi pembayaran lewat WhatsApp.</p>`:p.type!=='ranks'?stepper(p):''}<div id="quote"></div>
     <button class="btn wide">${p.harga==null?'Konsultasi via WhatsApp':'Masukkan ke keranjang'}</button>
     </form>`);
   const form=$('#order');
@@ -639,7 +639,6 @@ function drawCart(){
       <label><input type="checkbox" required><span>Saya menyetujui <button type="button" class="link" data-action="rules">aturan pembelian</button> MawiSMP.</span></label>
       <label><input type="checkbox" required>Saya berusia di atas 16 tahun atau mendapat izin wali dan setuju data pesanan digunakan untuk transaksi ini.</label>
       <label><input type="checkbox" required>Nickname ${esc(user.nick)} adalah milik saya dan data penerima sudah benar.</label>
-      <p class="hint">Setelah pembayaran dikonfirmasi, total masuk ke Top Donatur atas nama pembeli, termasuk gift. Nominal tersembunyi secara default. Hubungi admin untuk mengubahnya.</p>
       <p class="rank-summary" role="status"></p>
       <a class="btn wide secondary" href="#home">Continue Shopping</a>
       <button type="submit" class="btn wide">Checkout via WhatsApp</button></form>`:'<button class="btn wide" data-action="login">Login untuk checkout</button>':''}
@@ -655,7 +654,6 @@ function drawCart(){
     const status=checks instanceof Promise?await checks:checks;
     if(!form.isConnected || route!=='cart' || status.blocked || !form.checkValidity()) return;
     if(stateKey(Date.now())!==lastState) {tick();return;}
-    if(total>999999999){tell('Total melebihi Rp999.999.999. Kurangi jumlah atau nominal donasi.');return;}
     const lines=rows.map(({p,c,q,title,detail})=>{
       const item='• '+title+(p.nominal?'':' ×'+c.qty)+detail+' — '+rp(q.total);
       if(p.flash && !q.rewards.length) return item+'\n  Mohon konfirmasi bonus promo '+p.hari+' hari.';

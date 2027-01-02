@@ -1,4 +1,4 @@
-# MawiStat 0.3.6 untuk MawiSMP
+# MawiStat 0.3.7 untuk MawiSMP
 
 ## Cloudflare Workers untuk toko yang sudah online
 
@@ -32,7 +32,7 @@ Jika toko ada di hosting terpisah, salin isi `public/` ke hosting toko. Di `conf
 
 ## 2. Pasang plugin di Pterodactyl
 
-**Untuk First Join dan Kill Streak**, tunggu antrean API kosong, matikan server, cadangkan folder plugin dan ganti JAR lama dengan `plugins/MawiStat.jar` versi 0.3.6. Simpan config.yml yang lama. Nyalakan kembali lalu jalankan `mawistat sync` saat pemain online.
+**Untuk First Join dan Kill Streak**, tunggu antrean API kosong, matikan server, cadangkan folder plugin dan ganti JAR lama dengan `plugins/MawiStat.jar` versi 0.3.7. Simpan config.yml yang lama. Nyalakan kembali lalu jalankan `mawistat sync` saat pemain online.
 
 **Jika hanya mengatur interval di 0.3.3**, cukup ubah `interval-seconds` menjadi `60` di bagian `sync` dalam `plugins/MawiStat/config.yml`. Simpan lalu restart Minecraft saat aman. Versi 0.3.3 sudah mendukung pengaturan ini. Mengganti JAR saja tidak menimpa konfigurasi lama. Perintah `mawistat sync` memulai scan sekali tanpa membaca ulang konfigurasi. Biarkan endpoint, API key dan placeholder yang ada tetap sama.
 

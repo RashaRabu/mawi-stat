@@ -2,16 +2,13 @@
 (()=>{
 const {modal,accountSession,request,esc,art,categories,icon,place,keyFor,points,money}=MawiStats;
 const $=sel=>document.querySelector(sel);
-const period=$('#period'),notice=$('#notice');
+const tier=$('#tier'),period=$('#period'),notice=$('#notice');
 const categoriesBar=$('#categories'),rows=$('#rows'),query=$('#find input');
 const tabIndex=()=>Math.max(0,categories.findIndex(([k])=>k===(location.hash==='#vote'?'votes':location.hash.slice(1))));
 let active=tabIndex(),ranking=[],leaders=[],revision=0;
 const monthLabel=v=>new Date(v+'-01T00:00:00Z').toLocaleDateString('id-ID',{month:'long',year:'numeric',timeZone:'Asia/Jakarta'});
-const periods={votes:'',donors:''};
-const donationText=n=>n==null?'Privat':'Rp'+n.toLocaleString('id-ID');
 const votes=p=>period.value?p.monthlyVotes:p.votes;
 function fmt(p,k,unit=false){
- if(k==='donors')return donationText(p.donation);
  if(k==='overall')return points(p.points)+(unit?' poin':'');
  if(k==='time')return unit?p.time.replace('j ',' jam ').replace(/m$/,' mnt'):p.time;
  if(p[k]==null)return '—';
@@ -32,7 +29,7 @@ function renderPodium(key,teams){
    <button class="scene" aria-label="Putar selebrasi ${esc(p.name)}" title="Klik untuk selebrasi"><canvas aria-hidden="true"></canvas></button>
    <span class="num" aria-hidden="true">${position}</span>
    <button class="desc" data-player="${esc(p.name)}" aria-label="Lihat profil ${esc(p.name)}${team?', wakil '+esc(team.name):''}, peringkat ${position}, ${esc(total)}">
-     <span class="place-info">${key==='donors'?'<span class="patron">'+esc(p.donor?.badge||'Supporter')+'</span>':(team?'':tag(p))+'<span class="teamline">'+esc(caption)+'</span>'}</span>
+     <span class="place-info">${team?'':tag(p)}<span class="teamline">${esc(caption)}</span></span>
      <strong>${esc(team?.name??p.name)}</strong>
      <span class="card-score">${art(key)}${esc(total)}</span>${arrow}
    </button>
@@ -128,10 +125,43 @@ const visibleRows=window.IntersectionObserver&&new IntersectionObserver(entries=
   if(!isIntersecting||!target.isConnected)continue;
   visibleRows.unobserve(target);
   const item=portraits.get(target);
-  if(item){portraits.delete(target);skinView(target,item.p,item.mode,true)}
+  if(item){portraits.delete(target);skinView(target,item.p,item.mode,item.portrait??true)}
  }
 },{rootMargin:'100px'});
 const personal=$('#personal');
+const ranks=STORE.ranks.slice(STORE.ranks.findIndex(r=>r.id==='nike'));
+for(const r of ranks)tier.add(new Option(r.nama,r.id));
+tier.onchange=()=>loadList();
+function directory(data){
+  $('#columns').hidden=true;
+  $('#playersTitle').textContent=data.total.toLocaleString('id-ID')+' pemain';
+  const selected=tier.selectedOptions[0].text;
+  if(!data.total&&!query.value.trim()){
+    $('.empty').hidden=true;
+    rows.innerHTML='<p class="no-members">'+(tier.value?'Belum ada pemain '+esc(selected)+'.':'Belum ada pemain dengan rank Nike ke atas.')+'</p>';
+    return;
+  }
+  const sections=[];
+  for(const r of ranks){
+    const players=ranking.filter(p=>p.supporterRank===r.id);
+    if(!players.length)continue;
+    sections.push(`<section class="members" style="--tone:${r.warna}">
+      <h3>${esc(r.nama)}</h3>
+      <div class="member-grid">${players.map(p=>`<button class="member" data-player="${esc(p.name)}" aria-label="Lihat profil ${esc(p.name)}">
+        <canvas aria-hidden="true"></canvas>
+        <strong>${esc(p.name)}</strong>
+        ${r.id==='custom'&&p.rank.toLowerCase()!=='custom'?'<small>'+esc(p.rank)+'</small>':''}
+      </button>`).join('')}</div></section>`);
+  }
+  rows.innerHTML=sections.join('');
+  const byName=new Map(ranking.map(p=>[p.name,p]));
+  rows.querySelectorAll('canvas').forEach(cv=>{
+    const p=byName.get(cv.parentElement.dataset.player);
+    if(!visibleRows){skinView(cv,p,2,'directory');return}
+    portraits.set(cv,{p,mode:2,portrait:'directory'});
+    visibleRows.observe(cv);
+  });
+}
 const metricLabels={kills:'Kills',money:'Uang',shards:'Shards',seconds:'Playtime',votes:'Vote'};
 const local=n=>n.toLocaleString('id-ID',{maximumFractionDigits:3});
 const dateWIB=n=>new Date(n).toLocaleString('id-ID',{timeZone:'Asia/Jakarta',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+' WIB';
@@ -151,10 +181,6 @@ function personalCard(mine,key,user){
   return;
  }
  const k=keyFor(key), {score,position,target}=mine;
- if(key==='donors'){
-   personal.innerHTML=`<div class="race-top"><strong>#${position}</strong><div><small>Terima kasih atas dukunganmu</small><b>${esc(mine.name)}</b></div><b>${donationText(score)}</b></div>`;
-   return;
- }
  let goal='Kamu di posisi pertama!';
  if(target){
   const delta=target.score-score;
@@ -180,16 +206,17 @@ async function renderBoard(){
  pager.hidden=true;
  stopEntry();
  const [key,label,title,desc]=categories[active];
- const isVote=key==='votes',isDonor=key==='donors';
- $('#support').hidden=!isDonor;
- $('#voteCaption').hidden=true;
+ const isVote=key==='votes',isDirectory=key==='donors';
+ tier.hidden=!isDirectory;
+ tier.disabled=true;
+ document.title=isDirectory?'Orang Have • MawiSMP':'Leaderboard • MawiSMP';
  categoriesBar.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',i===active));
  $('#title').textContent=title;
  $('#description').textContent=desc;
  $('#board').dataset.mode=key;
  $('#rules').hidden=key!=='overall';
- $('#board').classList.toggle('voting',isVote||isDonor);
- period.hidden=!(isVote||isDonor);period.disabled=true;$('#description').hidden=isVote;
+ $('#board').classList.toggle('voting',isVote);
+ period.hidden=!isVote;$('#description').hidden=isVote;
  $('#standings').hidden=true;
  $('#podium').replaceChildren();
  visibleRows?.disconnect();rows.replaceChildren();
@@ -197,20 +224,28 @@ async function renderBoard(){
  notice.textContent='Memuat statistik…';
  const user=accountSession.read();
  const params={by:keyFor(key)};
- if(user)params.me=MawiStats.ownName(user);
+ if(user&&!isDirectory)params.me=MawiStats.ownName(user);
+ if(isDirectory&&tier.value)params.tier=tier.value;
  personal.hidden=true;
  $('#sync-time').textContent='';
  $('#refresh-stats').disabled=true;
- if(periods[key])params.month=periods[key];
+ if(isVote&&period.value)params.month=period.value;
  try{
   const [data]=await Promise.all([request(params),ready]);
   if(token!==revision)return;
   $('#refresh-stats').disabled=false;
   $('#sync-time').textContent=data.updated?'Sinkron terbaru · '+dateWIB(data.updated):'';
-  personalCard(data.mine,key,user);
+  if(!isDirectory)personalCard(data.mine,key,user);
   baseline.hidden=true;
   $('#voteCaption').hidden=true;
-  if(key==='teams'){
+  if(isDirectory){
+    tier.disabled=false;
+    notice.hidden=true;
+    $('#standings').hidden=false;
+    query.placeholder='Cari nama pemain…';
+    query.setAttribute('aria-label','Cari nama pemain');
+    $('#missing').textContent='Nama tidak ditemukan di rank ini.';
+  }else if(key==='teams'){
     if(!data.teams.length){notice.textContent='Belum ada team yang tersinkron.';return}
     notice.hidden=true;
     $('#standings').hidden=false;
@@ -219,20 +254,15 @@ async function renderBoard(){
   }else{
     query.placeholder='Cari semua pemain…';
     ranking=data.players;
-    if(isVote||isDonor){
-      period.disabled=false;
-      period.replaceChildren(new Option(isDonor?'All Time':'Total vote',''));
+    if(isVote){
+      period.replaceChildren(new Option('Total vote',''));
       for(const m of data.months||[])if(/^\d{4}-\d\d$/.test(m))period.add(new Option(monthLabel(m),m));
       period.value=params.month||'';
     }
     notice.hidden=ranking.length>0;
-    if(isDonor&&!ranking.length){
-      notice.innerHTML=art('donors')+'<b>Belum ada donatur'+(period.value?' bulan ini':'')+'</b><span>Nama kamu bisa jadi yang pertama di podium.</span>';
-      return;
-    }
     if(!ranking.length)notice.textContent='Belum ada data untuk kategori ini. Cari nama untuk melihat profil.';
     $('#standings').hidden=false;
-    if(!isDonor && ranking[0]?.since && !(isVote&&period.value)){
+    if(ranking[0]?.since && !(isVote&&period.value)){
      baseline.hidden=false;
      baseline.textContent='Perubahan posisi sejak '+new Date(ranking[0].since).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jakarta'})+' WIB';
     }
@@ -262,7 +292,7 @@ function drawList(data){
   const isVote=key==='votes',limit=isVote?10:25;
   const total=data.total, page=data.page||1, pages=Math.ceil(total/limit);
   currentPage=page;
-  const noun=key==='teams'?'team':key==='donors'?'donatur':'pemain';
+  const noun=key==='teams'?'team':'pemain';
   const start=(page-1)*limit;
   $('#playersTitle').textContent=query.value.trim()?total+' '+noun+' ditemukan':
    page===1?'Top '+Math.min(limit,total)+' '+noun:'Peringkat '+(start+1)+'–'+Math.min(start+limit,total);
@@ -276,17 +306,18 @@ function drawList(data){
   $('#page').textContent=page+' / '+pages+' · '+total+' '+noun;
   if(key==='teams'){ranking=[];teamBoard(data.teams);return}
   ranking=data.players;
+  if(key==='donors'){directory(data);return}
   const pending=p=>`<button class="row pending-stat" data-player="${esc(p.name)}">
     <span aria-label="Belum berperingkat">—</span><canvas aria-hidden="true"></canvas>
     <strong>${esc(p.name)}</strong><small>Belum ada data</small>${arrow}</button>`;
   const position=(p,i)=>p.position??p.places[keyFor(key)]??start+i+1;
   const others=key==='overall'?categories.slice(1,6):categories.slice(1,6).filter(([k])=>k!==key).slice(0,2);
-  if(isVote||key==='donors'){
-   $('#columns').innerHTML='<span>Posisi</span><span>Pemain</span><span class="value">'+(isVote?'Vote':'Dukungan')+'</span>';
+  if(isVote){
+   $('#columns').innerHTML='<span>Posisi</span><span>Pemain</span><span class="value">Vote</span>';
    rows.innerHTML=ranking.map((p,i)=>p.position===null?pending(p):`<button class="row cols ${medal(position(p,i)-1)}" data-player="${esc(p.name)}">
     <span class="v-number">${position(p,i)}</span>
     <span class="person"><canvas aria-hidden="true"></canvas><strong>${esc(p.name)}</strong></span>
-    <span class="v-count">${isVote?art('votes')+'<b>'+esc(votes(p))+'</b> vote '+progress(p,key):'<b>'+donationText(p.donation)+'</b>'}</span>${arrow}</button>`).join('');
+    <span class="v-count">${art('votes')}<b>${esc(votes(p))}</b> vote ${progress(p,key)}</span>${arrow}</button>`).join('');
   }else{
  $('#columns').innerHTML='<span>Posisi</span><span>Player</span>'+others.map((c,i)=>'<span class="more '+(i?'last':'')+'">'+(c[0]==='votes'?'Total vote':c[1])+'</span>').join('')+'<span class="value">'+(key==='overall'?'Poin':label)+'</span>';
  rows.innerHTML=ranking.map((p,i)=>p.position===null?pending(p):`
@@ -297,7 +328,7 @@ function drawList(data){
   <span class="value">${esc(fmt(p,key))}</span>${arrow}</button>`).join('');
   }
   rows.querySelectorAll('canvas').forEach((cv,i)=>{
-    const mode=isVote||key==='donors'?0:2;
+    const mode=isVote?0:2;
     if(!visibleRows){skinView(cv,ranking[i],mode,true);return}
     cv.width=mode?28:9;cv.height=mode?19:9;
     portraits.set(cv,{p:ranking[i],mode});
@@ -309,8 +340,9 @@ function loadList(page=1,delay=0,open=false){
  clearTimeout(searchTimer);
  const key=categories[active][0];
  const params={by:keyFor(key),page,q:query.value.trim()};
- if(periods[key])params.month=periods[key];
- if(params.q && key!=='teams')params.includeUnranked=1;
+ if(key==='votes'&&period.value)params.month=period.value;
+ if(key==='donors'){if(tier.value)params.tier=tier.value}
+ else if(params.q && key!=='teams')params.includeUnranked=1;
  $('#playersTitle').textContent='Memuat…';
  $('.empty').hidden=true;
  pager.hidden=true;
@@ -322,7 +354,7 @@ function loadList(page=1,delay=0,open=false){
    drawList(data);
    if(open && data.total===1){
      const first=rows.firstElementChild;
-     (first.querySelector('summary')||first).click();
+     (first.querySelector('summary,[data-player]')||first).click();
    }
   }catch{
    if(token!==revision)return;
@@ -341,7 +373,7 @@ function goToPage(n){
 }
 $('#prev').onclick=()=>goToPage(currentPage-1);
 $('#next').onclick=()=>goToPage(currentPage+1);
-period.onchange=()=>{periods[categories[active][0]]=period.value;renderBoard()};
+period.onchange=renderBoard;
 function selectTab(i){
  active=i;query.value='';
  history.replaceState(null,'','#'+categories[i][0]);

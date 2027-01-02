@@ -152,6 +152,3 @@ dialog .v3 .stage{height:218px}
 .honor{color:var(--rank);font-size:13px}
 .personality{font-size:12px;color:#cbd4dc;margin:8px 0 0}
 .personality b{color:#fff}
-
-.identity .patron{display:inline-flex;align-items:center;gap:7px;border:1px solid #987339;border-radius:20px;background:linear-gradient(115deg,#392a17,#221e17);padding:4px 12px;color:#ffdc8c;font-size:12px;font-weight:700;margin:9px auto 0}
-.identity .patron svg{width:18px;height:18px}

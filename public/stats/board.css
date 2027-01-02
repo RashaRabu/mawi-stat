@@ -376,40 +376,40 @@ footer div button,footer div a{color:inherit}
  .scene canvas,.badge canvas{filter:none}
 }
 
-/* Top Donatur */
+/* Orang Have */
 #categories [data-key=overall]{order:-2}
 #categories [data-key=donors]{order:-1;color:#ffda85;white-space:nowrap}
-#board[data-mode=donors]{--field:#a77632;--lime:#ffd577}
-[data-mode=donors] #title{color:#ffdc92}
-[data-mode=donors] #period{background-color:#32291b;color:#ffe6ad;border-color:#856338}
-[data-mode=donors] .place{background:radial-gradient(ellipse at 80% 5%,color-mix(in srgb,var(--tint) 24%,#16161c),transparent 65%),#19191c}
-[data-mode=donors] .scene:before,[data-mode=donors] #notice:has(svg){
- background:repeating-linear-gradient(122deg,#fff1 0 1px,transparent 1px 26px),linear-gradient(117deg,#201a17 4%,var(--shadow) 56%,var(--tint) 100%)}
-[data-mode=donors] .scene:after{content:"✦";position:absolute;right:8%;top:8%;font-size:20px;color:#fff4c0;text-shadow:-20px 14px 0 #fff7;pointer-events:none}
-[data-mode=donors] .place:after{border-color:color-mix(in srgb,var(--tint) 70%,transparent)}
-[data-mode=donors] .card-score{color:var(--tint);overflow-wrap:anywhere}
-[data-mode=donors] .patron{font-weight:700;text-transform:uppercase;font-size:10px;color:var(--tint);letter-spacing:.08em}
-[data-mode=donors] .v-count{color:#ffdf99}
-[data-mode=donors] #notice:has(svg){--shadow:#402c16;--tint:#795120;display:grid;justify-items:center;gap:5px;text-align:center;border:1px solid #98713a;border-radius:12px;padding:36px 14px;color:#ffedc8}
-[data-mode=donors] #notice svg{width:60px;margin-bottom:7px}
-[data-mode=donors] #notice b{font-size:19px}
-[data-mode=donors] #notice span{color:#f1daba;font-size:13px}
-#support{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:16px;padding:18px 22px;background:linear-gradient(114deg,#31281e,#211f1c);border:1px solid #59442b;border-radius:11px}
-#support b{color:#ffe6a2}
-#support p{font-size:13px;margin:3px 0 0;color:#dac9b4}
-#support a{flex:none;padding:11px 16px;background:linear-gradient(120deg,#ffe6a3,#f1b755);color:#31220e;border-radius:7px;font-size:14px;font-weight:700;text-decoration:none}
-#support[hidden],[data-mode=donors] #notice[hidden]{display:none}
-@media(max-width:760px){
- #categories{gap:12px}
- #support{padding:14px}
- #support p{font-size:11px}
- #support a{font-size:12px;padding:10px}
- [data-mode=donors] .patron{font-size:9px;letter-spacing:.03em}
- [data-mode=donors] .place.gold{aspect-ratio:auto;min-height:44vw;padding-top:51px}
- [data-mode=donors] .place:not(.gold) .desc{flex:1;justify-content:flex-end}
- [data-mode=donors] .place:not(.gold) .place-info{padding-right:11px}
-}
+#board[data-mode=donors]{--lime:#ffda85}
+#tier{font:600 14px Poppins,sans-serif;background:#272b32;color:white;border:1px solid #505660;border-radius:7px;padding:9px 12px;cursor:pointer}
+[data-mode=donors] #standings{padding-top:16px;margin-top:12px}
+[data-mode=donors] #playersTitle{font-size:16px}
+[data-mode=donors] #rows{gap:30px;margin-top:20px}
+.members h3{display:flex;align-items:center;gap:12px;background:var(--tone);color:#18181c;font-size:19px;font-weight:800;border-radius:8px;padding:14px 21px;box-shadow:inset 0 2px #ffffff4d,inset 0 -3px #0002}
+.member-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:16px}
+.member{display:flex;align-items:center;flex-direction:column;justify-content:center;padding:20px 12px 28px;min-height:224px;border-radius:10px;background:radial-gradient(ellipse at 50% 38%,color-mix(in srgb,var(--tone) 9%,#232323),transparent 66%),#232323;box-shadow:inset 0 0 0 1px #ffffff0c;transition:box-shadow .18s}
+.member:hover,.member:focus-visible{box-shadow:inset 0 0 0 1px var(--tone)}
+.member canvas{height:132px;aspect-ratio:28/19;max-width:100%;object-fit:contain;cursor:grab;touch-action:pan-y;user-select:none}
+.member canvas:active{cursor:grabbing}
+.member strong{position:relative;max-width:100%;overflow-wrap:anywhere;line-height:1.35;font-size:17px;background:#191919;border-radius:6px;padding:10px 15px;margin-top:-3px}
+.member small{color:var(--tone);font-weight:700;text-transform:uppercase;letter-spacing:.08em;margin-top:9px}
+.no-members{text-align:center;color:var(--faint);padding:30px 6px}
 @media(min-width:1100px){
  #categories{gap:9px;justify-content:space-between}
  #categories button{padding-inline:6px}
+}
+@media(max-width:980px){.member-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){
+ #categories{gap:12px}
+ #tier{font-size:12px;padding:8px}
+ .member-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .members h3{font-size:17px;padding:13px 18px}
+ [data-mode=donors] .listbar{flex-direction:row;align-items:center;gap:8px}
+ [data-mode=donors] #playersTitle{font-size:13px;white-space:nowrap}
+ [data-mode=donors] #find{min-width:0;padding:4px 8px;gap:6px}
+ [data-mode=donors] #find input{font-size:13px}
+}
+@media(max-width:520px){
+ .member-grid{grid-template-columns:1fr}
+ .member{min-height:224px}
+ .member strong{font-size:18px}
 }
