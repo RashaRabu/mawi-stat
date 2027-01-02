@@ -4,7 +4,11 @@ const {modal,accountSession,request,esc,art,categories,icon,place,keyFor,points,
 const $=sel=>document.querySelector(sel);
 const tier=$('#tier'),period=$('#period'),notice=$('#notice');
 const categoriesBar=$('#categories'),rows=$('#rows'),query=$('#find input');
-const tabIndex=()=>Math.max(0,categories.findIndex(([k])=>k===(location.hash==='#vote'?'votes':location.hash.slice(1))));
+const tabIndex=()=>{
+ if(location.hash==='#top-donatur')history.replaceState(null,'','#donors');
+ const key=location.hash==='#vote'?'votes':location.hash.slice(1);
+ return Math.max(0,categories.findIndex(([k])=>k===key));
+};
 let active=tabIndex(),ranking=[],leaders=[],revision=0;
 const monthLabel=v=>new Date(v+'-01T00:00:00Z').toLocaleDateString('id-ID',{month:'long',year:'numeric',timeZone:'Asia/Jakarta'});
 const votes=p=>period.value?p.monthlyVotes:p.votes;
@@ -40,6 +44,31 @@ function renderPodium(key,teams){
  });
 }
 
+const supporters=$('#supporters');
+function moreSupporters(data){
+ const start=data.page===1?3:0;
+ for(const p of data.players.slice(start)){
+   const button=document.createElement('button');
+   button.innerHTML='<b>#'+p.position+'</b> '+esc(p.name);
+   button.onclick=()=>MawiStats.show(p,button);
+   supporters.append(button);
+ }
+ if(data.page*25<data.total){
+   const next=document.createElement('button');
+   next.textContent='Lihat donatur lainnya';
+   next.onclick=async()=>{
+     next.disabled=true;
+     try{
+       const result=await request({by:'top-donatur',page:data.page+1});
+       if(!next.isConnected)return;
+       next.remove();
+       moreSupporters(result);
+     }catch{next.disabled=false;next.textContent='Coba lagi'}
+   };
+   supporters.append(next);
+ }
+ supporters.hidden=!supporters.childElementCount;
+}
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');
 let playing=[],cheerTimers=[];
 function stopEntry(){
@@ -206,41 +235,49 @@ async function renderBoard(){
  pager.hidden=true;
  stopEntry();
  const [key,label,title,desc]=categories[active];
- const isVote=key==='votes',isDirectory=key==='donors',isTop=key==='top-donatur';
+ const isVote=key==='votes',isDirectory=key==='donors';
  tier.hidden=!isDirectory;
  tier.disabled=true;
- document.title=isDirectory||isTop?title+' • MawiSMP':'Leaderboard • MawiSMP';
+ document.title=isDirectory?title+' • MawiSMP':'Leaderboard • MawiSMP';
  categoriesBar.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',i===active));
  $('#title').textContent=title;
  $('#description').textContent=desc;
  $('#board').dataset.mode=key;
  $('#rules').hidden=key!=='overall';
- $('#board').classList.toggle('voting',isVote||isTop);
+ $('#board').classList.toggle('voting',isVote);
  period.hidden=!isVote;$('#description').hidden=isVote;
  $('#standings').hidden=true;
  $('#podium').replaceChildren();
+ supporters.replaceChildren();supporters.hidden=true;
  visibleRows?.disconnect();rows.replaceChildren();
  notice.hidden=false;
  notice.textContent='Memuat statistik…';
  const user=accountSession.read();
  const params={by:keyFor(key)};
- if(user&&!isDirectory&&!isTop)params.me=MawiStats.ownName(user);
+ if(user&&!isDirectory)params.me=MawiStats.ownName(user);
  if(isDirectory&&tier.value)params.tier=tier.value;
  personal.hidden=true;
  $('#sync-time').textContent='';
  $('#refresh-stats').disabled=true;
  if(isVote&&period.value)params.month=period.value;
  try{
-  const [data]=await Promise.all([request(params),ready]);
+  const [data,featured]=await Promise.all([request(params),
+    isDirectory?request({by:'top-donatur'}).catch(()=>null):null,ready]);
   if(token!==revision)return;
   $('#refresh-stats').disabled=false;
   $('#sync-time').textContent=data.updated?'Sinkron terbaru · '+dateWIB(data.updated):'';
-  if(!isDirectory&&!isTop)personalCard(data.mine,key,user);
+  if(!isDirectory)personalCard(data.mine,key,user);
   baseline.hidden=true;
   $('#voteCaption').hidden=true;
   if(isDirectory){
     tier.disabled=false;
-    notice.hidden=true;
+    notice.hidden=!!featured;
+    if(!featured)notice.textContent='Top Donatur belum bisa dimuat. Tekan Perbarui untuk mencoba lagi.';
+    else if(featured.players.length){
+      leaders=featured.players.slice(0,3);
+      renderPodium('top-donatur');
+      moreSupporters(featured);
+    }
     $('#standings').hidden=false;
     query.placeholder='Cari nama pemain…';
     query.setAttribute('aria-label','Cari nama pemain');
@@ -260,13 +297,9 @@ async function renderBoard(){
       period.value=params.month||'';
     }
     notice.hidden=ranking.length>0;
-    if(isTop&&!ranking.length){
-      notice.innerHTML=art(key)+'<strong>Top Donatur belum diumumkan</strong><a href="#donors">Lihat Orang Have</a>';
-      return;
-    }
     if(!ranking.length)notice.textContent='Belum ada data untuk kategori ini. Cari nama untuk melihat profil.';
-    $('#standings').hidden=isTop&&data.total<=3;
-    if(!isTop && ranking[0]?.since && !(isVote&&period.value)){
+    $('#standings').hidden=false;
+    if(ranking[0]?.since && !(isVote&&period.value)){
      baseline.hidden=false;
      baseline.textContent='Perubahan posisi sejak '+new Date(ranking[0].since).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jakarta'})+' WIB';
     }
@@ -293,10 +326,10 @@ const pager=$('#pager');
 let searchTimer, currentPage=1;
 function drawList(data){
   const [key,label]=categories[active];
-  const isVote=key==='votes',isTop=key==='top-donatur',limit=isVote?10:25;
+  const isVote=key==='votes',limit=isVote?10:25;
   const total=data.total, page=data.page||1, pages=Math.ceil(total/limit);
   currentPage=page;
-  const noun=isTop?'donatur':key==='teams'?'team':'pemain';
+  const noun=key==='teams'?'team':'pemain';
   const start=(page-1)*limit;
   $('#playersTitle').textContent=query.value.trim()?total+' '+noun+' ditemukan':
    page===1?'Top '+Math.min(limit,total)+' '+noun:'Peringkat '+(start+1)+'–'+Math.min(start+limit,total);
@@ -316,13 +349,7 @@ function drawList(data){
     <strong>${esc(p.name)}</strong><small>Belum ada data</small>${arrow}</button>`;
   const position=(p,i)=>p.position??p.places[keyFor(key)]??start+i+1;
   const others=key==='overall'?categories.slice(1,6):categories.slice(1,6).filter(([k])=>k!==key).slice(0,2);
-  if(isTop){
-   $('#columns').innerHTML='<span>Posisi</span><span>Pemain</span><span class="value">Rank</span>';
-   rows.innerHTML=ranking.map(p=>`<button class="row cols ${medal(p.position-1)}" data-player="${esc(p.name)}">
-    <span class="v-number">${p.position}</span>
-    <span class="person"><canvas aria-hidden="true"></canvas><strong>${esc(p.name)}</strong></span>
-    ${tag(p)}${arrow}</button>`).join('');
-  }else if(isVote){
+  if(isVote){
    $('#columns').innerHTML='<span>Posisi</span><span>Pemain</span><span class="value">Vote</span>';
    rows.innerHTML=ranking.map((p,i)=>p.position===null?pending(p):`<button class="row cols ${medal(position(p,i)-1)}" data-player="${esc(p.name)}">
     <span class="v-number">${position(p,i)}</span>
@@ -338,7 +365,7 @@ function drawList(data){
   <span class="value">${esc(fmt(p,key))}</span>${arrow}</button>`).join('');
   }
   rows.querySelectorAll('canvas').forEach((cv,i)=>{
-    const mode=isVote||isTop?0:2;
+    const mode=isVote?0:2;
     if(!visibleRows){skinView(cv,ranking[i],mode,true);return}
     cv.width=mode?28:9;cv.height=mode?19:9;
     portraits.set(cv,{p:ranking[i],mode});
@@ -352,7 +379,7 @@ function loadList(page=1,delay=0,open=false){
  const params={by:keyFor(key),page,q:query.value.trim()};
  if(key==='votes'&&period.value)params.month=period.value;
  if(key==='donors'){if(tier.value)params.tier=tier.value}
- else if(params.q && key!=='teams'&&key!=='top-donatur')params.includeUnranked=1;
+ else if(params.q && key!=='teams')params.includeUnranked=1;
  $('#playersTitle').textContent='Memuat…';
  $('.empty').hidden=true;
  pager.hidden=true;

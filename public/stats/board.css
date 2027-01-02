@@ -414,30 +414,31 @@ footer div button,footer div a{color:inherit}
  .member strong{font-size:18px}
 }
 
-/* Top Donatur */
-#categories [data-key=top-donatur]{order:-1;color:#ffda85;white-space:nowrap}
-#board[data-mode=top-donatur]{--lime:#ffd577}
-[data-mode=top-donatur] #title{color:var(--lime)}
-[data-mode=top-donatur] .place{background:radial-gradient(ellipse at 80% 5%,color-mix(in srgb,var(--tint) 24%,#16161c),transparent 68%),#19191c}
-[data-mode=top-donatur] .scene:before,[data-mode=top-donatur] #notice:has(svg){
+/* Top Donatur, above the grouped directory */
+#supporters{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+#supporters button{padding:8px 14px;border-radius:8px;border:1px solid #74582e;background:#2e261b;color:#fff1cc;font-size:14px;overflow-wrap:anywhere}
+#supporters b{color:#ffdc8a;margin-right:6px}
+[data-mode=donors] #podium:not(:empty){margin-top:16px}
+[data-mode=donors] .gold .desc{flex-direction:column}
+[data-mode=donors] .gold .card-score{order:-1;text-transform:uppercase;font-size:12px;font-weight:800;letter-spacing:.075em}
+[data-mode=donors] .gold .place-info{order:1}
+[data-mode=donors] .place{background:radial-gradient(ellipse at 80% 5%,color-mix(in srgb,var(--tint) 24%,#16161c),transparent 68%),#19191c}
+[data-mode=donors] .scene:before{
  background:repeating-linear-gradient(122deg,#fff1 0 1px,transparent 1px 26px),linear-gradient(117deg,#201a17 4%,var(--shadow) 56%,var(--tint) 100%)}
-[data-mode=top-donatur] .scene:after{content:"✦";position:absolute;right:8%;top:8%;font-size:20px;color:#fff4c0;text-shadow:-20px 14px 0 #fff7;pointer-events:none}
-[data-mode=top-donatur] .place:after{border-color:color-mix(in srgb,var(--tint) 70%,transparent)}
-[data-mode=top-donatur] .card-score{color:var(--tint)}
-[data-mode=top-donatur] #podium:has(>.place:only-child){grid-template-columns:1fr}
-[data-mode=top-donatur] #podium:has(>.place:only-child) .place{grid-column:1;min-height:clamp(185px,35vw,355px)}
-[data-mode=top-donatur] #notice:has(svg){--shadow:#402c16;--tint:#795120;display:grid;justify-items:center;gap:10px;text-align:center;border:1px solid #98713a;border-radius:12px;padding:36px 14px;color:#ffedc8}
-[data-mode=top-donatur] #notice svg{width:60px}
-[data-mode=top-donatur] #notice a{font-size:13px;text-decoration:underline;text-underline-offset:4px}
+[data-mode=donors] .scene:after{content:"✦";position:absolute;right:8%;top:8%;font-size:20px;color:#fff4c0;text-shadow:-20px 14px 0 #fff7;pointer-events:none}
+[data-mode=donors] .place:after{border-color:color-mix(in srgb,var(--tint) 70%,transparent)}
+[data-mode=donors] .card-score{color:var(--tint)}
+[data-mode=donors] #podium:has(>.place:only-child){grid-template-columns:1fr}
+[data-mode=donors] #podium:has(>.place:only-child) .place{grid-column:1;min-height:clamp(185px,35vw,355px)}
 @media(min-width:761px){
- [data-mode=top-donatur] #podium:has(>.place:nth-child(2):last-child){grid-template-columns:1.45fr 1fr}
+ [data-mode=donors] #podium:has(>.place:nth-child(2):last-child){grid-template-columns:1.45fr 1fr}
  #categories{gap:7px}
  #categories button{font-size:14px;padding-inline:5px}
 }
 @media(max-width:760px){
- [data-mode=top-donatur] .place.gold{aspect-ratio:auto;min-height:44vw;padding-top:51px}
- [data-mode=top-donatur] .teamline{overflow-wrap:anywhere}
- [data-mode=top-donatur] .place:not(.gold) .place-info{padding-right:10px}
- [data-mode=top-donatur] #podium:has(>.place:nth-child(2):last-child) .silver{grid-column:span 2;flex-direction:row;align-items:center}
- [data-mode=top-donatur] #podium:has(>.place:nth-child(2):last-child) .silver .scene{order:1}
+ [data-mode=donors] .place.gold{aspect-ratio:auto;min-height:44vw;padding-top:51px}
+ [data-mode=donors] .teamline{overflow-wrap:anywhere}
+ [data-mode=donors] .place:not(.gold) .place-info{padding-right:10px}
+ [data-mode=donors] #podium:has(>.place:nth-child(2):last-child) .silver{grid-column:span 2;flex-direction:row;align-items:center}
+ [data-mode=donors] #podium:has(>.place:nth-child(2):last-child) .silver .scene{order:1}
 }

@@ -16,7 +16,7 @@ Tab `/leaderboard#donors` memakai grup utama LuckPerms yang terakhir tersinkron.
 
 ## Top Donatur
 
-Buka `/leaderboard#top-donatur`. Mulai MawiStat 0.3.8, admin dapat memilih pemain melalui `plugins/MawiStat/config.yml`. Daftar ini terpisah dari Orang Have dan tidak memerlukan data transaksi.
+Buka `/leaderboard#donors`. Mulai MawiStat 0.3.8, admin dapat memilih pemain melalui `plugins/MawiStat/config.yml`. Nama Top Donatur tampil di atas daftar rank Orang Have dan tidak memerlukan data transaksi.
 
 1. Setelah antrean sinkronisasi kosong, stop server dan ganti JAR lama dengan `MawiStat.jar` 0.3.8. Pertahankan config dan folder data lama.
 2. Tambahkan blok berikut di paling kiri file config.yml atau ubah entri yang sudah ada. Ganti contoh dengan nama lengkap di MawiStat, termasuk awalan Bedrock.
