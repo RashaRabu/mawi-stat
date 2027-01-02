@@ -1,6 +1,6 @@
 # MawiStat
 
-**Versi 0.3.8** — [Panduan pemasangan toko, profil dan leaderboard MawiSMP](PASANG.md). Website ada di `public/`. Gunakan `/api/stats?view=smp&by=overall` untuk skor lima kategori dan `/api/stats?view=smp&search=nama` untuk pencarian. Jalankan schema.sql terbaru sebelum memasang API, termasuk saat upgrade. Penjelasan di bawah tentang skor 0–10000 hanya berlaku untuk API lama tanpa view.
+**Versi 0.3.9** — [Panduan pemasangan toko, profil dan leaderboard MawiSMP](PASANG.md). Website ada di `public/`. Gunakan `/api/stats?view=smp&by=overall` untuk skor lima kategori dan `/api/stats?view=smp&search=nama` untuk pencarian. Worker membuat tabel saat sinkronisasi pertama. Untuk Pages, jalankan schema.sql terbaru saat memasang atau memperbarui API. Penjelasan di bawah tentang skor 0–10000 hanya berlaku untuk API lama tanpa view.
 
 [![Build MawiStat](https://github.com/RashaRabu/mawi-stat/actions/workflows/build.yml/badge.svg)](https://github.com/RashaRabu/mawi-stat/actions/workflows/build.yml)
 
@@ -8,17 +8,25 @@ Plugin statistik **MawiSMP** untuk menyimpan data pemain ke MySQL dan menyediaka
 
 **[Unduh MawiStat.jar](https://github.com/RashaRabu/mawi-stat/raw/refs/heads/main/MawiStat.jar)** · [Source plugin](plugin/) · [Contoh konfigurasi](plugin/config.yml) · [API ranking](functions/api/stats.js)
 
-> **Versi uji 0.3.8** dikompilasi dengan Paper API 1.20.4. Kompatibilitas dengan Leaf 26.2 dan MySQL panel masih perlu diuji di server.
+> **Versi uji 0.3.9** dikompilasi dengan Paper API 1.20.4. Kompatibilitas dengan Leaf 26.2 dan MySQL panel masih perlu diuji di server.
 
 ## Orang Have
 
-Tab `/leaderboard#donors` memakai grup utama LuckPerms yang terakhir tersinkron. Custom, Mawi, Gucci, Rolex, Dior, Nike dan Crocs dikelompokkan per rank dengan nama A–Z. Grup mawilodon dan dominus masuk filter Custom. Untuk grup Custom baru, tambahkan namanya ke `customGroups` di `functions/api/stats.js`. API `/api/stats?view=smp&by=donors` mendukung pencarian `q`, filter `tier` dan halaman `page`. Plugin statistik lama tetap bisa dipakai.
+Tab `/leaderboard#donors` memakai grup utama LuckPerms yang terakhir tersinkron. Custom, Mawi, Gucci, Rolex, Dior, Nike dan Crocs dikelompokkan per rank dengan nama A–Z. API `/api/stats?view=smp&by=donors` mendukung pencarian `q`, filter `tier` dan halaman `page`.
+
+### Deteksi rank Custom
+
+Sejak versi 0.3.9, grup utama yang mewarisi `custom` secara langsung atau bertingkat otomatis masuk kategori Custom. Contohnya, jika `StarKnight` mewarisi `Royal` dan `Royal` mewarisi `custom`, kartu dan profil menampilkan nama StarKnight dengan warna Custom. MawiStat membaca grup LuckPerms dalam konteks global dan server. Izin pemain tetap sama.
+
+Gunakan `rank: '%luckperms_primary_group_name%'` di config.yml. Plugin memeriksa grup saat server menyala, setiap interval sinkronisasi (bawaan 60 detik), dan ketika admin menjalankan `mawistat sync`. Setelah pengiriman berhasil, `mawistat status` menampilkan `Custom OK (n)`. Angka itu menghitung grup turunan. Untuk pemain online, periksa `custom=true` lewat `mawistat check NamaPlayer`. Cache web bisa memerlukan hingga 30 detik untuk diperbarui.
+
+Sebelum sinkronisasi grup pertama berhasil, website tetap mengenali `mawilodon` dan `dominus`. Setelah itu daftar mengikuti LuckPerms, termasuk ketika parent dilepas. Perubahan parent berlaku juga untuk pemain offline dengan grup utama yang sudah tersimpan. Jika grup utama pemain berubah saat offline, namanya diperbarui ketika data pemain itu disinkronkan lagi.
 
 ## Top Donatur
 
 Buka `/leaderboard#donors`. Mulai MawiStat 0.3.8, admin dapat memilih pemain melalui `plugins/MawiStat/config.yml`. Nama Top Donatur tampil di atas daftar rank Orang Have dan tidak memerlukan data transaksi.
 
-1. Setelah antrean sinkronisasi kosong, stop server dan ganti JAR lama dengan `MawiStat.jar` 0.3.8. Pertahankan config dan folder data lama.
+1. Setelah antrean sinkronisasi kosong, stop server dan ganti JAR lama dengan `MawiStat.jar` 0.3.9. Pertahankan config dan folder data lama.
 2. Tambahkan blok berikut di paling kiri file config.yml atau ubah entri yang sudah ada. Ganti contoh dengan nama lengkap di MawiStat, termasuk awalan Bedrock.
 
 ```yaml
@@ -37,7 +45,7 @@ Urutan mengikuti file. Tiga profil pertama yang cocok muncul di podium. Nama yan
 
 Worker membuat tabel baru pada sinkronisasi resmi berikutnya. Jika memakai Pages, jalankan kembali seluruh `schema.sql` tanpa menghapus tabel. Data kalender disimpan di D1. Plugin lama tetap bisa mengirim statistik dasar.
 
-- Pasang JAR 0.3.8 untuk First Join, streak aktif dan rekor streak. Pertahankan config.yml dan folder data. First Join berasal dari data pemain Paper. Streak mulai dihitung saat versi ini dipasang, tersimpan di data pemain, bertambah ketika membunuh pemain lain dan kembali nol setiap mati. Keluar dari server tidak memutus streak. Scan tambahan masuk antrean sekitar lima detik setelah join.
+- Pasang JAR 0.3.9 untuk First Join, streak aktif dan rekor streak. Pertahankan config.yml dan folder data. First Join berasal dari data pemain Paper. Streak mulai dihitung saat versi ini dipasang, tersimpan di data pemain, bertambah ketika membunuh pemain lain dan kembali nol setiap mati. Keluar dari server tidak memutus streak. Scan tambahan masuk antrean sekitar lima detik setelah join.
 - Daftar SMP menyertakan waktu sinkronisasi terbaru di `updated`. `me=NamaPlayer` menampilkan posisi, nilai dan target untuk data publik, termasuk di luar halaman pertama. Uji lokal dengan `node test.mjs`.
 
 ## Cek TPS di Leaf

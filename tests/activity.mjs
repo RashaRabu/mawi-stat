@@ -71,5 +71,33 @@ assert.equal((await call('by=donors&tier=crocs')).total,2)
 assert.equal((await call('by=donors&tier=nike')).total,0)
 assert.equal((await call('by=donors')).total,9)
 console.log('Supporter directory, custom groups, filters and rank changes passed')
+const setGroups=async(names,key=env.SYNC_KEY)=>{
+  const jobs=[]
+  const response=await onRequest({env,request:new Request('https://example.org/api/stats?view=custom-groups',{
+    method:'POST',headers:{Authorization:'Bearer '+key},body:JSON.stringify(names)
+  }),waitUntil:t=>jobs.push(t)})
+  await Promise.all(jobs)
+  return response.status
+}
+const offline={...a,id:crypto.randomUUID(),name:'.Former',rank:'§dSky_King',updated:time+21}
+assert.equal(await call('',[offline]),204)
+const directoryFor=()=>call('by=donors&tier=custom&q=former')
+assert.equal((await directoryFor()).total,0)
+assert.equal(await setGroups(['sky_king'],'bad-key'),401)
+assert.equal(await setGroups(['Sky_KING','dominus','mawilodon']),204)
+assert.equal(await setGroups([null]),400)
+assert.equal(await setGroups([' ']),400)
+const listing=await directoryFor()
+assert.equal(listing.total,1)
+assert.equal(listing.players[0].rank,offline.rank)
+assert.equal(listing.players[0].supporterRank,'custom')
+assert.equal((await call('player=.Former')).supporterRank,'custom')
+assert.equal((await call('search=Former')).players[0].supporterRank,'custom')
+assert.equal(listing.counts.custom,4)
+assert.equal(await setGroups([]),204)
+assert.equal((await directoryFor()).total,0)
+assert.equal((await call('by=donors')).counts.custom,1)
+assert.equal((await call('player=.Former')).rank,offline.rank)
+console.log('Custom inheritance sync, profile name, offline membership, removal and auth passed')
 db.close()
 Date.now=clock

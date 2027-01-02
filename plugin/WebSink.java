@@ -9,7 +9,7 @@ final class WebSink implements Outbox.Sink {
     private final URI url;
     private final String key;
     private final Gson gson=new Gson();
-    private HttpClient client;
+    private final HttpClient client=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(6)).build();
     private final java.util.function.Function<UUID,String> savedSkin;
     WebSink(String endpoint,String key,java.util.function.Function<UUID,String> savedSkin) {
         this.savedSkin=savedSkin;
@@ -19,9 +19,14 @@ final class WebSink implements Outbox.Sink {
         this.key=key;
     }
     public void send(Collection<Map<String,Object>> rows) throws Exception {
-        if(client==null) client=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(6)).build();
         var payload=rows.stream().map(row->SavedSkins.enrich(row,savedSkin)).toList();
-        var request=HttpRequest.newBuilder(url).timeout(Duration.ofSeconds(15))
+        post(url,payload);
+    }
+    void sendCustomGroups(List<String> names) throws Exception {
+        post(URI.create(url.toString().split("[?#]",2)[0]+"?view=custom-groups"),names);
+    }
+    private void post(URI target,Object payload) throws Exception {
+        var request=HttpRequest.newBuilder(target).timeout(Duration.ofSeconds(15))
             .header("Authorization","Bearer "+key).header("Content-Type","application/json")
             .POST(HttpRequest.BodyPublishers.ofString(gson.toJson(payload))).build();
         int status=client.send(request,HttpResponse.BodyHandlers.discarding()).statusCode();

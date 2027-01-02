@@ -25,3 +25,8 @@ CREATE TABLE IF NOT EXISTS player_career (
 CREATE TABLE IF NOT EXISTS top_donors (
   id INTEGER PRIMARY KEY CHECK (id=1), names TEXT NOT NULL
 );
+
+-- Complete set of LuckPerms groups that currently inherit from custom.
+CREATE TABLE IF NOT EXISTS custom_groups (
+  id INTEGER PRIMARY KEY CHECK (id=1), names TEXT NOT NULL
+);

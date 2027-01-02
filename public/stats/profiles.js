@@ -96,7 +96,6 @@ const rankColors=new Map([['casio','#89c4ff'],['voter','#ffc85b'],['media','#ff9
 for(const {id,warna} of STORE.ranks){
  if(/^#[a-f0-9]{6}$/i.test(warna))rankColors.set(id,warna);
 }
-for(const id of ['mawilodon','dominus'])rankColors.set(id,rankColors.get('custom'));
 const clean=s=>String(s??'').replace(/§[0-9a-fklmnorx]/gi,'').trim();
 function player(row){
  if(!row || typeof row.name!=='string'||!Number.isFinite(row.points)||!row.places)
@@ -107,7 +106,7 @@ function player(row){
  const seconds=row.seconds;
  const prefix=STORE.rankCheck.prefixBedrock;
  return {
-   ...row,kd:row.kd??row.kills/Math.max(1,row.deaths),rank,rc:rankColors.get(rank.toLowerCase())??'#cfd5df',
+   ...row,kd:row.kd??row.kills/Math.max(1,row.deaths),rank,rc:rankColors.get(row.supporterRank||rank.toLowerCase())??'#cfd5df',
    team:/^(?:-|none|null|no team|no_team|tidak ada|belum ada|%.*%)?$/i.test(team)?'':team,
    platform:row.platform||(prefix?(row.name.startsWith(prefix)?'Bedrock':'Java'):'—'),
    time:Math.floor(seconds/3600)+'j '+String(Math.floor(seconds/60)%60).padStart(2,'0')+'m',
@@ -255,7 +254,7 @@ function identityStats(p){
 function render(p){
  const {title,style,reason}=identityStats(p);
  const joined=p.firstJoin?new Date(p.firstJoin).toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Jakarta'}):'Belum tersinkron';
- const theme=['casio','crocs','nike','dior','rolex','gucci','mawi','custom'].indexOf(p.rank.toLowerCase());
+ const theme=['casio','crocs','nike','dior','rolex','gucci','mawi','custom'].indexOf(p.supporterRank||p.rank.toLowerCase());
 
  const stats=fields.map(row=>{
   const [key,label,tone]=row;

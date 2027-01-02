@@ -23,7 +23,15 @@ async function sync(request,env) {
   if (!env.SYNC_KEY || env.SYNC_KEY.length<32 || request.headers.get('Authorization')!=='Bearer '+env.SYNC_KEY)
     return new Response(null,{status:401})
   const data = await request.json().catch(()=>null)
-  if(new URL(request.url).searchParams.get('view')==='top-donatur'){
+  const view=new URL(request.url).searchParams.get('view')
+  if(view==='custom-groups'){
+    if(!Array.isArray(data)||data.some(n=>typeof n!=='string'||!n.trim()||n.length>96||/[\x00-\x1f§]/.test(n)))
+      return new Response(null,{status:400})
+    const names=[...new Set(data.map(n=>n.trim().toLowerCase()))]
+    await env.DB.batch([env.DB.prepare('INSERT OR REPLACE INTO custom_groups(id,names) VALUES(1,?)').bind(JSON.stringify(names))])
+    return new Response(null,{status:204})
+  }
+  if(view==='top-donatur'){
     if(!Array.isArray(data)||data.some(n=>typeof n!=='string'||!n.trim()||n.length>64||/[\x00-\x1f§]/.test(n)))
       return new Response(null,{status:400})
     const names=data.map(n=>n.trim().toLowerCase())
@@ -117,12 +125,13 @@ async function trackDay(db,rows,day,write) {
 // Store indices so all boards share a single copy of every profile.
 async function snapshot(origin,env,warmOnly=false) {
   const day=wibDay()
-  const key=new Request(origin+'/_internal/standings-v10-'+day)
+  const key=new Request(origin+'/_internal/standings-v11-'+day)
   const cache=caches.default
   const hit=await cache.match(key)
   if(hit && (!warmOnly || hit.headers.has('X-Baseline'))) return warmOnly ? null : hit.json()
   const rows=(await env.DB.prepare('SELECT p.*, e.platform, e.skin, e.votes, e.months FROM players p LEFT JOIN player_extra e ON p.id=e.id').all()).results
   const data=rank(rows)
+  data.customGroups=await loadCustomGroups(env.DB)
   data.updated=rows.reduce((latest,p)=>Math.max(latest,p.updated),0)
   try { await loadCareers(env.DB,rows) }
   catch(error) {
@@ -151,8 +160,18 @@ function race(list,index,value,position){
 }
 // Membership follows the last primary group synced by LuckPerms, independent of payments.
 const supporterRanks=['custom','mawi','gucci','rolex','dior','nike','crocs']
-const customGroups=new Set(['mawilodon','dominus'])
-function supporterRank(player){
+async function loadCustomGroups(db){
+  // Retain the previous two categories until the first successful LuckPerms sync.
+  // An explicit empty list means the server removed all custom parents.
+  try {
+    const {results}=await db.prepare('SELECT names FROM custom_groups WHERE id=1').all()
+    if(results.length)return JSON.parse(results[0].names)
+  } catch(error) {
+    if(!/no such table: custom_groups/i.test(error.message))throw error
+  }
+  return ['mawilodon','dominus']
+}
+function supporterRank(player,customGroups){
   const group=(player.rank||'').replace(/§[0-9a-fklmnorx]/gi,'').trim().toLowerCase()
   if(customGroups.has(group))return 'custom'
   return supporterRanks.includes(group)?group:null
@@ -174,7 +193,8 @@ async function topDonors(db,rows){
   }
   return names.map(name=>index.get(name)).filter(Boolean)
 }
-async function shopView({rows,boards,since,updated},q,origin,db) {
+async function shopView({rows,boards,since,updated,customGroups},q,origin,db) {
+  const inherited=new Set(customGroups)
   const error=(status,message)=>Response.json({error:message},{status})
   const by=q.get('by')||'overall'
   const month=q.get('month')
@@ -183,7 +203,7 @@ async function shopView({rows,boards,since,updated},q,origin,db) {
   const own=me?rows.filter(p=>p.name.toLowerCase()===me):[]
   const publicRow=p=>({
     firstJoin:p.firstJoin,streak:p.streak,bestStreak:p.bestStreak,
-    name:p.name,rank:p.rank,team:p.team,platform:platformFor(p),skin:p.skin,updated:p.updated,
+    name:p.name,rank:p.rank,supporterRank:supporterRank(p,inherited),team:p.team,platform:platformFor(p),skin:p.skin,updated:p.updated,
     skinLookup:!p.skin && !!identity(p),
     money:p.money,shards:p.shards,kills:p.kills,deaths:p.deaths,seconds:p.seconds,
     votes:p.votes,monthlyVotes:month?p.months[month]??null:undefined,
@@ -231,7 +251,7 @@ async function shopView({rows,boards,since,updated},q,origin,db) {
     const counts=Object.fromEntries(supporterRanks.map(k=>[k,0]))
     const members=[]
     for(const p of rows){
-      const group=supporterRank(p)
+      const group=supporterRank(p,inherited)
       if(!group)continue
       counts[group]++
       if((!tier||tier===group)&&matches(p.name))members.push({p,group})
@@ -239,7 +259,7 @@ async function shopView({rows,boards,since,updated},q,origin,db) {
     members.sort((a,b)=>supporterRanks.indexOf(a.group)-supporterRanks.indexOf(b.group)
       ||a.p.name.localeCompare(b.p.name)||a.p.id.localeCompare(b.p.id))
     return Response.json({by,page,updated,counts,total:members.length,
-      players:members.slice(offset,offset+limit).map(({p,group})=>({...publicRow(p),supporterRank:group}))})
+      players:members.slice(offset,offset+limit).map(({p})=>publicRow(p))})
   }
   if(by==='teams'){
     // Group everyone in the snapshot before limiting the leaderboard.

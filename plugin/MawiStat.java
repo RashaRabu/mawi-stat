@@ -25,6 +25,10 @@ public final class MawiStat extends JavaPlugin implements Listener, ScanPlan.Rea
     private NamespacedKey streakKey,bestKey;
     private Outbox mysql,web;
     private TopDonors topDonors;
+    private WebSink groupSink;
+    private final java.util.concurrent.atomic.AtomicBoolean checkingGroups=new java.util.concurrent.atomic.AtomicBoolean();
+    private volatile List<String> syncedGroups;
+    private volatile String groupStatus="off";
 
     public void onEnable() {
         saveDefaultConfig();
@@ -77,6 +81,11 @@ public final class MawiStat extends JavaPlugin implements Listener, ScanPlan.Rea
                 web=new Outbox(root.resolve("api-queue.json"),sink,playtime,retry,getLogger());
                 topDonors=new TopDonors(this,endpoint,cfg.getString("api-key",""));
                 topDonors.publish(null);
+                if(getServer().getPluginManager().isPluginEnabled("LuckPerms")){
+                    groupSink=sink;
+                    groupStatus="menunggu";
+                    syncGroups(false);
+                }
             } catch(IllegalArgumentException e) { getLogger().warning("API nonaktif. Cek endpoint HTTPS dan api-key."); }
         }
         getServer().getPluginManager().registerEvents(this,this);
@@ -176,8 +185,30 @@ public final class MawiStat extends JavaPlugin implements Listener, ScanPlan.Rea
         if(mysql!=null) mysql.offer(row,flush);
         if(web!=null) web.offer(row,flush);
     }
+    // The LuckPerms API supports asynchronous reads. Publish the complete set so that
+    // removed parents and already-synced offline accounts are handled too.
+    private void syncGroups(boolean force) {
+        if(groupSink==null || !checkingGroups.compareAndSet(false,true))return;
+        getServer().getScheduler().runTaskAsynchronously(this,()->{
+            try{
+                var names=CustomGroups.read();
+                if(force || !names.equals(syncedGroups)){
+                    groupSink.sendCustomGroups(names);
+                    syncedGroups=names;
+                    getLogger().info("Custom OK ("+names.size()+" grup turunan LuckPerms)");
+                }
+                groupStatus="OK ("+names.size()+")";
+            }catch(Exception | LinkageError e){
+                if(e instanceof InterruptedException)Thread.currentThread().interrupt();
+                String reason=e instanceof Outbox.HttpFailure?e.getMessage():e.getClass().getSimpleName();
+                if(!reason.equals(groupStatus))getLogger().warning("Sinkron grup Custom gagal: "+reason+". Akan dicoba lagi.");
+                groupStatus=reason;
+            }finally{ checkingGroups.set(false); }
+        });
+    }
     private void schedule(boolean flush) {
         if(paused || (mysql==null && web==null)) return;
+        syncGroups(flush);
         if(flush) {
             if(mysql!=null) mysql.retryNow();
             if(web!=null) web.retryNow();
@@ -229,6 +260,11 @@ public final class MawiStat extends JavaPlugin implements Listener, ScanPlan.Rea
                         Object v=value(p,k);
                         if(v!=null || !row.containsKey(k)) row.put(k,v);
                     }
+                    var groups=syncedGroups;
+                    if(groups!=null && row.get("rank") instanceof String group){
+                        String name=group.replaceAll("(?i)§[0-9a-fklmnorx]","").trim().toLowerCase(Locale.ROOT);
+                        row.put("custom",name.equals("custom")||groups.contains(name));
+                    }
                     message=row.toString();
                 }
             }
@@ -236,7 +272,7 @@ public final class MawiStat extends JavaPlugin implements Listener, ScanPlan.Rea
                 if(action.equals("pause")) { paused=true; scan.clear(); }
                 if(action.equals("resume")) { paused=false; schedule(false); }
                 if(action.equals("sync")) schedule(true);
-                message="MySQL "+status(mysql)+" | API "+status(web)+" | scan "+(paused?"PAUSED":scan.size())+
+                message="MySQL "+status(mysql)+" | API "+status(web)+" | Custom "+groupStatus+" | scan "+(paused?"PAUSED":scan.size())+
                     " | check <nama> / sync / status / perf / pause / resume / topdonatur";
             }
         }
